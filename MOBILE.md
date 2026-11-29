@@ -1,0 +1,192 @@
+# CIS · API móvil
+
+API REST del sistema CIS construida sobre el mismo Laravel/Livewire del panel web.
+La app Flutter vive en el repositorio hermano `../cis-mobile`.
+
+## Requisitos
+
+- PHP 8.2+ y MySQL (la base que ya usa la web).
+- Extensiones PHP habituales de Laravel.
+- Laravel 12 (ya instalado en este repositorio).
+
+## Puesta en marcha
+
+```bash
+# En la raíz de este repositorio (cis)
+php artisan migrate --force       # crea la tabla api_tokens
+php artisan storage:link          # sirve fotos, PDFs y mapas
+
+# Opción 1: servidor accesible desde emulador/teléfono
+php artisan serve --host=0.0.0.0 --port=8000
+
+# Opción 2: atajo de Composer
+composer serve-mobile
+```
+
+La API queda disponible en `http://<IP-del-servidor>:8000/api/v1`.
+
+> `0.0.0.0` permite conectarse desde el emulador o desde un teléfono en la misma red.
+
+### URL según el dispositivo
+
+| Dónde corre la app | URL de la API |
+| --- | --- |
+| Emulador Android | `http://10.0.2.2:8000/api/v1` |
+| Simulador iOS | `http://127.0.0.1:8000/api/v1` |
+| Teléfono físico (misma red) | `http://<IP-de-tu-PC>:8000/api/v1` |
+| Teléfono físico por USB | `adb reverse tcp:8000 tcp:8000` y `http://127.0.0.1:8000/api/v1` |
+
+`127.0.0.1` dentro de un emulador Android apunta al emulador, no a la
+computadora. La app incluye un diálogo de servidor con presets y un botón para
+probar la conexión antes de guardar.
+
+## Autenticación
+
+Se usan tokens Bearer propios (sin Sanctum ni paquetes adicionales).
+
+1. `POST /api/v1/auth/login` con `identifier` (correo o nombre) y `password`.
+2. La respuesta incluye `token`.
+3. Enviar en cada petición:
+
+```http
+Authorization: Bearer <token>
+Accept: application/json
+```
+
+Los tokens se guardan hasheados (SHA-256) en `api_tokens` y se pueden revocar con
+`POST /api/v1/auth/logout`.
+
+### Flujo de correo pendiente
+
+Si un usuario inicia sesión con su nombre y aún no tiene correo, la API devuelve
+`requires_email_update: true` y un token limitado. La app muestra la pantalla
+para registrar el correo y luego recibe un token normal.
+
+### Personificación
+
+Un administrador puede llamar `POST /api/v1/admin/users/{id}/impersonate`.
+La respuesta trae un token del usuario objetivo. La app conserva el token del
+administrador en memoria para poder volver con el banner «Volver».
+
+## Formato de respuestas
+
+```json
+{
+  "message": "Mensaje opcional",
+  "data": { }
+}
+```
+
+Listados paginados:
+
+```json
+{
+  "data": {
+    "items": [],
+    "meta": {
+      "current_page": 1,
+      "last_page": 3,
+      "per_page": 15,
+      "total": 42
+    }
+  }
+}
+```
+
+Errores de validación: HTTP 422 con `message` y `errors` por campo.
+No autorizado: HTTP 401. Sin permisos: HTTP 403.
+
+## Endpoints
+
+### Públicos
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/public/meta` | Comunidades, instituciones y niveles para el registro |
+| POST | `/auth/login` | Iniciar sesión |
+| POST | `/auth/register` | Registro de becado |
+| POST | `/auth/forgot-password` | Enviar enlace de recuperación |
+| POST | `/auth/reset-password` | Restablecer con token del correo |
+| PUT | `/auth/email` | Completar correo (token limitado) |
+
+### Autenticados
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/auth/me` | Usuario actual y habilidades del token |
+| POST | `/auth/logout` | Revocar token actual |
+| GET | `/profile` | Perfil actual |
+| PUT | `/profile` | Cambiar nombre y/o contraseña |
+| GET | `/meta/bootstrap` | Catálogos completos (solo admin) |
+| GET | `/scholar/meta` | Catálogos del becado |
+
+### Becado
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/scholar/project` | Proyecto, comunidades y beca del usuario |
+| POST | `/scholar/project` | Crear/actualizar proyecto (multipart) |
+| GET | `/scholar/reports` | 12 meses con estado y proyecto |
+| GET | `/scholar/reports/{id}` | Detalle del reporte |
+| POST | `/scholar/reports` | Enviar reporte (multipart) |
+| POST | `/scholar/reports/{id}` | Editar reporte editable (multipart) |
+
+### Administración
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/admin/dashboard` | Estadísticas y proyectos del mes |
+| GET/POST | `/admin/users` | Listar/crear usuarios |
+| PUT/DELETE | `/admin/users/{id}` | Editar/eliminar usuario |
+| POST | `/admin/users/{id}/impersonate` | Personificar |
+| PUT | `/admin/password` | Cambiar contraseña propia |
+| GET/POST | `/admin/communities` | Listar/crear comunidades |
+| PUT/DELETE | `/admin/communities/{id}` | Editar/eliminar comunidad |
+| GET/POST | `/admin/scholarships` | Listar/crear becados |
+| GET/POST/DELETE | `/admin/scholarships/{id}` | Ver/editar/eliminar becado |
+| DELETE | `/admin/scholarships/bulk` | Eliminar becados en lote (`ids`) |
+| GET/POST | `/admin/projects` | Listar/crear proyectos |
+| GET/POST/DELETE | `/admin/projects/{id}` | Ver/editar/eliminar proyecto |
+| POST | `/admin/projects/{id}/accept` | Aceptar proyecto |
+| POST | `/admin/projects/{id}/scholars` | Asignar becados (`scholarship_ids`) |
+| GET | `/admin/projects/{id}/reports` | Reportes del proyecto |
+| GET | `/admin/reports/{id}` | Detalle de reporte |
+| POST | `/admin/reports/{id}/editable` | Activar/desactivar edición |
+| DELETE | `/admin/reports/{id}` | Eliminar reporte |
+| GET | `/admin/settings` | Estado del sistema |
+
+## Archivos
+
+Las rutas que reciben archivos usan `multipart/form-data`:
+
+- Proyectos: `document` (PDF), `map` (imagen), `schedule` (PDF).
+- Becados: `photo` (imagen).
+- Reportes: `images[]` al crear y `new_images[]` al editar.
+- Arreglos: `specific_objectives[]`, `assists[]`, `removed_image_ids[]`.
+
+Las URLs devueltas por la API son absolutas (`.../storage/...`).
+
+## Estructura relevante
+
+```
+app/Http/Controllers/Api/     Controladores REST
+app/Http/Middleware/          api.auth, api.role, api.scholar
+app/Models/ApiToken.php       Tokens propios
+app/Support/ApiPresenter.php  Serialización de modelos
+routes/api.php                Rutas /api/v1
+```
+
+## Pruebas rápidas
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"identifier":"correo@ejemplo.com","password":"tu-clave"}'
+```
+
+```bash
+curl http://127.0.0.1:8000/api/v1/auth/me \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <token>"
+```

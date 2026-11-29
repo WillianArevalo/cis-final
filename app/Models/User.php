@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
+use App\Models\Concerns\HasApiTokens;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
@@ -14,7 +15,7 @@ use Illuminate\Support\Str;
 
 class User extends Authenticatable implements CanResetPasswordContract
 {
-    use HasFactory, Notifiable, CanResetPassword;
+    use HasFactory, Notifiable, CanResetPassword, HasApiTokens;
 
     public function scholarship()
     {
@@ -25,7 +26,8 @@ class User extends Authenticatable implements CanResetPasswordContract
         'name',
         'email',
         'password',
-        'role'
+        'role',
+        'email_verified_at',
     ];
 
     protected $hidden = [

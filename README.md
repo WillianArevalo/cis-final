@@ -1,3 +1,22 @@
+# CIS · Sistema de becas y proyectos sociales
+
+Aplicación Laravel 12 + Livewire para la gestión de comunidades, proyectos
+sociales, becados y reportes mensuales.
+
+## App móvil y API
+
+- La API REST vive en este repositorio (`routes/api.php`, `/api/v1`).
+- La app Flutter está en el repositorio hermano `../cis-mobile`.
+- Documentación de la API y puesta en marcha: **[MOBILE.md](MOBILE.md)**.
+
+```bash
+php artisan migrate
+php artisan storage:link
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

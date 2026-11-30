@@ -3,19 +3,29 @@
     <div class="space-y-1">
         <flux:heading size="xl">Mis notas</flux:heading>
         <flux:text class="text-sm text-zinc-600 dark:text-zinc-300">
-            Registra las notas de tus materias con una foto de respaldo.
+            Sube una foto de tu papeleta y registra las notas de ese rango de fechas.
         </flux:text>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid gap-4 sm:grid-cols-3">
+        <flux:card class="flex items-center gap-4">
+            <span
+                class="flex size-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                <flux:icon name="files" class="size-6" />
+            </span>
+            <div>
+                <flux:text class="text-xs uppercase text-zinc-400 dark:text-zinc-300">Papeletas</flux:text>
+                <flux:heading size="lg">{{ $reports->count() }}</flux:heading>
+            </div>
+        </flux:card>
         <flux:card class="flex items-center gap-4">
             <span
                 class="flex size-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
                 <flux:icon name="book" class="size-6" />
             </span>
             <div>
-                <flux:text class="text-xs uppercase text-zinc-400 dark:text-zinc-300">Notas registradas</flux:text>
-                <flux:heading size="lg">{{ $notes->count() }}</flux:heading>
+                <flux:text class="text-xs uppercase text-zinc-400 dark:text-zinc-300">Materias</flux:text>
+                <flux:heading size="lg">{{ $totalGrades }}</flux:heading>
             </div>
         </flux:card>
         <flux:card class="flex items-center gap-4">
@@ -34,63 +44,105 @@
         <flux:card class="lg:col-span-2">
             <form wire:submit.prevent="save" class="flex flex-col gap-4">
                 <div class="space-y-1">
-                    <flux:heading size="lg">Agregar nota</flux:heading>
+                    <flux:heading size="lg">Agregar papeleta</flux:heading>
                     <flux:text class="text-sm text-zinc-600 dark:text-zinc-300">
-                        La materia, la nota y la foto son obligatorias.
+                        Una sola foto para todo el rango. Luego agrega las materias y notas.
                     </flux:text>
                 </div>
 
-                <flux:input wire:model="subject" label="Materia" icon="book"
-                    placeholder="Ej. Matemáticas" required />
+                <div class="grid grid-cols-3 gap-3">
+                    <flux:select wire:model="startMonth" label="Desde">
+                        @foreach ($months as $number => $label)
+                            <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:select wire:model="endMonth" label="Hasta">
+                        @foreach ($months as $number => $label)
+                            <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:input wire:model="year" label="Año" type="number" min="2000" max="2100" />
+                </div>
 
-                <flux:input wire:model="grade" label="Nota (0 a 10)" type="number" step="0.01" min="0"
-                    max="10" icon="award" placeholder="Ej. 8.5" required />
-
-                <flux:file-upload wire:model="photo" label="Foto de la nota" accept="image/*" max-size="5120">
-                    <flux:file-upload.dropzone heading="Sube una foto" text="JPG, PNG o WEBP hasta 5MB"
-                        with-progress />
+                <flux:file-upload wire:model="photo" label="Foto de la papeleta" accept="image/*" max-size="5120">
+                    <flux:file-upload.dropzone heading="Sube la foto de la papeleta"
+                        text="JPG, PNG o WEBP hasta 5MB" with-progress />
                 </flux:file-upload>
 
                 @if ($photo)
-                    <img src="{{ $photo->temporaryUrl() }}" alt="Vista previa de la nota"
-                        class="max-h-64 w-full rounded-xl object-contain" />
+                    <img src="{{ $photo->temporaryUrl() }}" alt="Vista previa de la papeleta"
+                        class="max-h-72 w-full rounded-xl object-contain" />
                 @endif
 
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <flux:heading size="sm">Notas del rango</flux:heading>
+                        <flux:button type="button" size="sm" variant="ghost" icon="plus" wire:click="addGradeRow">
+                            Agregar materia
+                        </flux:button>
+                    </div>
+
+                    @foreach ($grades as $index => $grade)
+                        <div class="grid grid-cols-[1fr_7rem_2rem] items-end gap-2" wire:key="grade-row-{{ $index }}">
+                            <flux:input wire:model="grades.{{ $index }}.subject" label="Materia"
+                                placeholder="Ej. Matemáticas" />
+                            <flux:input wire:model="grades.{{ $index }}.grade" label="Nota" type="number"
+                                step="0.01" min="0" max="10" placeholder="8.5" />
+                            <flux:button type="button" size="sm" variant="ghost" icon="trash"
+                                wire:click="removeGradeRow({{ $index }})" />
+                        </div>
+                    @endforeach
+                </div>
+
                 <flux:button variant="primary" type="submit" icon="plus" class="w-full">
-                    Guardar nota
+                    Guardar papeleta
                 </flux:button>
             </form>
         </flux:card>
 
         <div class="flex flex-col gap-3 lg:col-span-3">
-            <flux:heading size="lg">Notas subidas</flux:heading>
+            <flux:heading size="lg">Papeletas subidas</flux:heading>
 
-            @forelse ($notes as $note)
-                <flux:card class="flex items-start gap-4">
-                    <a href="{{ Storage::url($note->photo) }}" target="_blank"
-                        class="shrink-0 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
-                        <img src="{{ Storage::url($note->photo) }}" alt="{{ $note->subject }}"
-                            class="h-20 w-20 object-cover" />
-                    </a>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <flux:heading size="sm" class="truncate">{{ $note->subject }}</flux:heading>
-                            <flux:badge color="green" size="sm">{{ number_format((float) $note->grade, 2) }}</flux:badge>
+            @forelse ($reports as $report)
+                <flux:card class="flex flex-col gap-4">
+                    <div class="flex items-start gap-4">
+                        <a href="{{ Storage::url($report->photo) }}" target="_blank"
+                            class="shrink-0 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
+                            <img src="{{ Storage::url($report->photo) }}" alt="Papeleta {{ $report->periodLabel() }}"
+                                class="h-20 w-20 object-cover" />
+                        </a>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <flux:heading size="sm">{{ $report->periodLabel() }}</flux:heading>
+                                <flux:badge color="sky" size="sm">{{ $report->periodType() }}</flux:badge>
+                                <flux:badge color="green" size="sm">
+                                    {{ number_format((float) $report->notes->avg('grade'), 2) }}
+                                </flux:badge>
+                            </div>
+                            <flux:text class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                {{ $report->notes->count() }} materia(s)
+                            </flux:text>
                         </div>
-                        <flux:text class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                            {{ $note->created_at->locale('es')->translatedFormat('d \d\e F \d\e Y') }}
-                        </flux:text>
+                        <flux:button variant="ghost" size="sm" icon="trash"
+                            wire:click="confirmDelete({{ $report->id }})" />
                     </div>
-                    <flux:button variant="ghost" size="sm" icon="trash"
-                        wire:click="confirmDelete({{ $note->id }})" />
+
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        @foreach ($report->notes as $note)
+                            <div class="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800">
+                                <span class="truncate text-sm text-zinc-700 dark:text-zinc-200">{{ $note->subject }}</span>
+                                <flux:badge color="green" size="sm">{{ number_format((float) $note->grade, 2) }}</flux:badge>
+                            </div>
+                        @endforeach
+                    </div>
                 </flux:card>
             @empty
                 <flux:card>
                     <div class="py-6 text-center">
                         <flux:icon name="book" class="mx-auto size-8 text-zinc-400" />
-                        <flux:heading size="sm" class="mt-3">Aún no tienes notas</flux:heading>
+                        <flux:heading size="sm" class="mt-3">Aún no tienes papeletas</flux:heading>
                         <flux:text class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                            Agrega tu primera nota con su foto.
+                            Sube tu primera papeleta con su rango de fechas y notas.
                         </flux:text>
                     </div>
                 </flux:card>
@@ -101,8 +153,10 @@
     <flux:modal wire:model="showDelete" class="w-full max-w-sm">
         <div class="flex flex-col gap-4">
             <div class="space-y-1">
-                <flux:heading size="xl">Eliminar nota</flux:heading>
-                <flux:text class="text-sm">Esta acción es permanente. Confirma para continuar.</flux:text>
+                <flux:heading size="xl">Eliminar papeleta</flux:heading>
+                <flux:text class="text-sm">
+                    Se eliminarán la foto y todas las notas de esta papeleta. Esta acción es permanente.
+                </flux:text>
             </div>
             <div class="flex items-center justify-end gap-2">
                 <flux:button variant="ghost" type="button" wire:click="$set('showDelete', false)">

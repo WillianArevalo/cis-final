@@ -10,18 +10,17 @@ class GradeNote extends Model
     use HasFactory;
 
     protected $fillable = [
-        'scholarship_id',
+        'grade_report_id',
         'subject',
         'grade',
-        'photo',
     ];
 
     protected $casts = [
         'grade' => 'decimal:2',
     ];
 
-    public function scholarship()
+    public function report()
     {
-        return $this->belongsTo(Scholarship::class);
+        return $this->belongsTo(GradeReport::class, 'grade_report_id');
     }
 }

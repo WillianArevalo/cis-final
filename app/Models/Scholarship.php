@@ -55,8 +55,8 @@ class Scholarship extends Model
         return $this->hasMany(Answer::class);
     }
 
-    public function gradeNotes()
+    public function gradeReports()
     {
-        return $this->hasMany(GradeNote::class);
+        return $this->hasMany(GradeReport::class);
     }
 }

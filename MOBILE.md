@@ -130,9 +130,9 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | GET | `/scholar/reports/{id}` | Detalle del reporte |
 | POST | `/scholar/reports` | Enviar reporte (multipart) |
 | POST | `/scholar/reports/{id}` | Editar reporte editable (multipart) |
-| GET | `/scholar/grades` | Notas del becado y promedio |
-| POST | `/scholar/grades` | Subir nota (multipart: `subject`, `grade`, `photo`) |
-| DELETE | `/scholar/grades/{id}` | Eliminar nota propia |
+| GET | `/scholar/grade-reports` | Papeletas del becado con notas y promedio |
+| POST | `/scholar/grade-reports` | Subir papeleta (multipart: `start_month`, `end_month`, `year`, `grades`, `photo`) |
+| DELETE | `/scholar/grade-reports/{id}` | Eliminar papeleta propia |
 
 ### Administración
 
@@ -154,7 +154,7 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | POST | `/admin/projects/{id}/scholars` | Asignar becados (`scholarship_ids`) |
 | POST | `/admin/projects/{id}/non-required-months` | Meses sin reporte obligatorio (`months`) |
 | GET | `/admin/projects/{id}/reports` | Reportes del proyecto |
-| GET | `/admin/grades` | Resumen y notas de becados (`search`, `study_level`, paginación) |
+| GET | `/admin/grade-reports` | Resumen y papeletas de becados (`search`, `study_level`, paginación) |
 | GET | `/admin/reports/{id}` | Detalle de reporte |
 | POST | `/admin/reports/{id}/editable` | Activar/desactivar edición |
 | DELETE | `/admin/reports/{id}` | Eliminar reporte |
@@ -170,12 +170,17 @@ En `/scholar/reports` esos meses devuelven `status: "not_required"` y
 
 ## Notas de becados
 
-Cada nota pertenece al becado autenticado y requiere materia, nota numérica de
-0 a 10 y foto. Se almacenan en `grade_notes` y las imágenes en
-`storage/app/public/grades/{scholarship_id}`. El endpoint de administración
-devuelve un resumen global (`total_notes`, `average`, `scholars_with_notes`,
-`total_scholars`) y notas paginadas con los datos del becado para agruparlas por
-`study_level`.
+La unidad es una **papeleta** (`grade_reports`): una sola foto para un rango de
+meses (`start_month`, `end_month`, `year`) y una lista de notas
+(`grade_notes`) con materia y calificación de 0 a 10. Las imágenes se guardan
+en `storage/app/public/grades/{scholarship_id}`.
+
+Para subir una papeleta se envía `start_month`, `end_month`, `year`, `photo`
+y `grades` (JSON con `[{ "subject": "...", "grade": 8.5 }]`, también se aceptan
+campos indexados `grades[0][subject]`). El endpoint de administración devuelve
+un resumen global (`total_reports`, `total_notes`, `average`,
+`scholars_with_reports`, `total_scholars`) y papeletas paginadas con los datos
+del becado para agruparlas por `study_level`.
 
 ## Descripciones y obstáculos
 

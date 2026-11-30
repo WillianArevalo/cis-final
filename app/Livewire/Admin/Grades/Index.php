@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Grades;
 
 use App\Models\GradeNote;
+use App\Models\GradeReport;
 use App\Models\Scholarship;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -50,16 +51,15 @@ class Index extends Component
     #[Layout('components.layouts.app')]
     public function render()
     {
-        $query = GradeNote::query()
-            ->with(['scholarship.community', 'scholarship.project'])
+        $query = GradeReport::query()
+            ->with(['scholarship.community', 'scholarship.project', 'notes'])
             ->when($this->search !== '', function ($query) {
                 $search = trim($this->search);
                 $query->where(function ($inner) use ($search) {
-                    $inner->where('subject', 'like', "%{$search}%")
-                        ->orWhereHas('scholarship', function ($scholarship) use ($search) {
-                            $scholarship->where('name', 'like', "%{$search}%")
-                                ->orWhere('institution', 'like', "%{$search}%");
-                        });
+                    $inner->whereHas('scholarship', function ($scholarship) use ($search) {
+                        $scholarship->where('name', 'like', "%{$search}%")
+                            ->orWhere('institution', 'like', "%{$search}%");
+                    })->orWhereHas('notes', fn ($notes) => $notes->where('subject', 'like', "%{$search}%"));
                 });
             })
             ->when($this->studyLevel !== '', fn ($query) => $query->whereHas(
@@ -68,20 +68,24 @@ class Index extends Component
             ))
             ->latest();
 
-        $notes = $query->paginate($this->perPage);
+        $reports = $query->paginate($this->perPage);
 
-        $groups = $notes->getCollection()
-            ->groupBy(fn (GradeNote $note) => $note->scholarship?->study_level ?: 'Sin nivel educativo');
+        $groups = $reports->getCollection()
+            ->groupBy(fn (GradeReport $report) => $report->scholarship?->study_level ?: 'Sin nivel educativo');
+
+        $allReports = GradeReport::with('notes')->get();
+        $allNotes = GradeNote::query()->get(['grade']);
 
         $summary = [
-            'total_notes' => GradeNote::count(),
-            'average' => GradeNote::avg('grade'),
-            'scholars_with_notes' => GradeNote::query()->distinct()->count('scholarship_id'),
+            'total_reports' => $allReports->count(),
+            'total_notes' => $allNotes->count(),
+            'average' => $allNotes->isEmpty() ? null : round((float) $allNotes->avg('grade'), 2),
+            'scholars_with_reports' => $allReports->pluck('scholarship_id')->unique()->count(),
             'total_scholars' => Scholarship::count(),
         ];
 
         return view('livewire.admin.grades.index', [
-            'notes' => $notes,
+            'reports' => $reports,
             'groups' => $groups,
             'summary' => $summary,
         ]);

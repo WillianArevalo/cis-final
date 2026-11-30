@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Models\Community;
-use App\Models\GradeNote;
+use App\Models\GradeReport;
 use App\Models\Project;
 use App\Models\Report;
 use App\Models\Scholarship;
@@ -224,20 +224,63 @@ class ApiPresenter
         return $data;
     }
 
-    public static function gradeNote(GradeNote $note): array
+    public static function gradeReport(GradeReport $report): array
     {
-        $note->loadMissing(['scholarship.community', 'scholarship.project', 'scholarship.user']);
+        $report->loadMissing([
+            'scholarship.community',
+            'scholarship.project',
+            'scholarship.user',
+            'notes',
+        ]);
+
+        $notes = $report->notes;
+        $average = $notes->isEmpty() ? null : round((float) $notes->avg('grade'), 2);
 
         return [
-            'id' => $note->id,
-            'subject' => $note->subject,
-            'grade' => (float) $note->grade,
-            'photo' => self::media($note->photo),
-            'created_at' => optional($note->created_at)?->toIso8601String(),
-            'scholarship' => $note->scholarship
-                ? self::scholarship($note->scholarship)
+            'id' => $report->id,
+            'scholarship_id' => $report->scholarship_id,
+            'start_month' => (int) $report->start_month,
+            'end_month' => (int) $report->end_month,
+            'year' => (int) $report->year,
+            'period_type' => self::gradePeriodType((int) $report->start_month, (int) $report->end_month),
+            'period_label' => self::gradePeriodLabel((int) $report->start_month, (int) $report->end_month, (int) $report->year),
+            'photo' => self::media($report->photo),
+            'average' => $average,
+            'grades_count' => $notes->count(),
+            'grades' => $notes->map(fn ($note) => [
+                'id' => $note->id,
+                'subject' => $note->subject,
+                'grade' => (float) $note->grade,
+            ])->values()->all(),
+            'created_at' => optional($report->created_at)?->toIso8601String(),
+            'scholarship' => $report->scholarship
+                ? self::scholarship($report->scholarship)
                 : null,
         ];
+    }
+
+    public static function gradePeriodType(int $startMonth, int $endMonth): string
+    {
+        return match ($endMonth - $startMonth + 1) {
+            1 => 'Mensual',
+            2 => 'Bimestral',
+            3 => 'Trimestral',
+            4 => 'Cuatrimestral',
+            5 => 'Quinquemestral',
+            6 => 'Semestral',
+            12 => 'Anual',
+            default => 'Personalizado',
+        };
+    }
+
+    public static function gradePeriodLabel(int $startMonth, int $endMonth, int $year): string
+    {
+        $start = ucfirst((string) now()->setDate($year, $startMonth, 1)->locale('es')->monthName);
+        $end = ucfirst((string) now()->setDate($year, $endMonth, 1)->locale('es')->monthName);
+
+        return $start === $end
+            ? $start.' '.$year
+            : $start.' – '.$end.' '.$year;
     }
 
     public static function paginated(LengthAwarePaginator $paginator, callable $mapper): array

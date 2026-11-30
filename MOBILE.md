@@ -132,7 +132,8 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | POST | `/scholar/reports/{id}` | Editar reporte editable (multipart) |
 | GET | `/scholar/grade-reports` | Papeletas del becado con notas y promedio |
 | POST | `/scholar/grade-reports` | Subir papeleta (multipart: `start_month`, `end_month`, `year`, `grades`, `photo`) |
-| DELETE | `/scholar/grade-reports/{id}` | Eliminar papeleta propia |
+| POST | `/scholar/grade-reports/{id}` | Editar papeleta habilitada por el admin (multipart; `photo` opcional) |
+| DELETE | `/scholar/grade-reports/{id}` | Eliminar papeleta propia habilitada |
 
 ### Administración
 
@@ -155,6 +156,8 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | POST | `/admin/projects/{id}/non-required-months` | Meses sin reporte obligatorio (`months`) |
 | GET | `/admin/projects/{id}/reports` | Reportes del proyecto |
 | GET | `/admin/grade-reports` | Resumen y papeletas de becados (`search`, `study_level`, paginación) |
+| POST | `/admin/grade-reports` | Crear papeleta para un becado (`scholarship_id` + datos) |
+| POST | `/admin/grade-reports/{id}/editable` | Habilitar/bloquear edición (`editable`) |
 | GET | `/admin/reports/{id}` | Detalle de reporte |
 | POST | `/admin/reports/{id}/editable` | Activar/desactivar edición |
 | DELETE | `/admin/reports/{id}` | Eliminar reporte |
@@ -181,6 +184,12 @@ campos indexados `grades[0][subject]`). El endpoint de administración devuelve
 un resumen global (`total_reports`, `total_notes`, `average`,
 `scholars_with_reports`, `total_scholars`) y papeletas paginadas con los datos
 del becado para agruparlas por `study_level`.
+
+Cada papeleta inicia **bloqueada** (`is_editable: false`). Solo el administrador
+puede habilitar su edición con `POST /admin/grade-reports/{id}/editable`
+(`{"editable": true}`). Mientras esté bloqueada, el becado no puede editarla ni
+eliminarla. El administrador también puede crear papeletas para cualquier becado
+con `POST /admin/grade-reports` indicando `scholarship_id`.
 
 ## Descripciones y obstáculos
 

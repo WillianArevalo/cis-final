@@ -15,12 +15,14 @@ class GradeReport extends Model
         'end_month',
         'year',
         'photo',
+        'is_editable',
     ];
 
     protected $casts = [
         'start_month' => 'integer',
         'end_month' => 'integer',
         'year' => 'integer',
+        'is_editable' => 'boolean',
     ];
 
     public function scholarship()

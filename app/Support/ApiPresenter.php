@@ -245,6 +245,7 @@ class ApiPresenter
             'period_type' => self::gradePeriodType((int) $report->start_month, (int) $report->end_month),
             'period_label' => self::gradePeriodLabel((int) $report->start_month, (int) $report->end_month, (int) $report->year),
             'photo' => self::media($report->photo),
+            'is_editable' => (bool) $report->is_editable,
             'average' => $average,
             'grades_count' => $notes->count(),
             'grades' => $notes->map(fn ($note) => [

@@ -5,13 +5,18 @@ namespace App\Livewire\Admin\Grades;
 use App\Models\GradeNote;
 use App\Models\GradeReport;
 use App\Models\Scholarship;
+use Flux\Flux;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 class Index extends Component
 {
-    use WithPagination;
+    use WithFileUploads, WithPagination;
 
     public string $search = '';
 
@@ -21,8 +26,37 @@ class Index extends Component
 
     public array $levels = [];
 
+    public array $scholars = [];
+
+    public array $months = [];
+
+    public bool $showCreate = false;
+
+    public ?int $scholarshipId = null;
+
+    public int $startMonth = 1;
+
+    public int $endMonth = 1;
+
+    public int $year;
+
+    public $photo = null;
+
+    public array $grades = [['subject' => '', 'grade' => '']];
+
     public function mount(): void
     {
+        $current = (int) now()->month;
+        $this->startMonth = $current;
+        $this->endMonth = $current;
+        $this->year = (int) now()->year;
+        $this->months = collect(range(1, 12))
+            ->mapWithKeys(function (int $month) {
+                $name = now()->setDate((int) now()->year, $month, 1)->locale('es')->monthName;
+
+                return [$month => ucfirst($name)];
+            })
+            ->all();
         $this->levels = Scholarship::query()
             ->whereNotNull('study_level')
             ->where('study_level', '!=', '')
@@ -31,6 +65,136 @@ class Index extends Component
             ->pluck('study_level')
             ->values()
             ->all();
+        $this->scholars = Scholarship::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'institution', 'study_level'])
+            ->map(fn (Scholarship $scholar) => [
+                'id' => $scholar->id,
+                'name' => $scholar->name,
+                'institution' => $scholar->institution,
+                'study_level' => $scholar->study_level,
+            ])
+            ->all();
+    }
+
+    public function openCreate(): void
+    {
+        $this->reset('scholarshipId', 'photo', 'grades');
+        $this->startMonth = (int) now()->month;
+        $this->endMonth = (int) now()->month;
+        $this->year = (int) now()->year;
+        $this->grades = [['subject' => '', 'grade' => '']];
+        $this->resetValidation();
+        $this->showCreate = true;
+    }
+
+    public function addGradeRow(): void
+    {
+        $this->grades[] = ['subject' => '', 'grade' => ''];
+    }
+
+    public function removeGradeRow(int $index): void
+    {
+        if (count($this->grades) <= 1) {
+            return;
+        }
+
+        unset($this->grades[$index]);
+        $this->grades = array_values($this->grades);
+    }
+
+    public function create(): void
+    {
+        $this->grades = array_values(array_filter(
+            $this->grades,
+            fn ($grade) => trim((string) ($grade['subject'] ?? '')) !== ''
+                || (string) ($grade['grade'] ?? '') !== ''
+        ));
+
+        $validated = $this->validate([
+            'scholarshipId' => ['required', 'integer', 'exists:scholarships,id'],
+            'startMonth' => ['required', 'integer', 'min:1', 'max:12'],
+            'endMonth' => ['required', 'integer', 'min:1', 'max:12', 'gte:startMonth'],
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'photo' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'grades' => ['required', 'array', 'min:1'],
+            'grades.*.subject' => ['required', 'string', 'max:255'],
+            'grades.*.grade' => ['required', 'numeric', 'min:0', 'max:10'],
+        ], [
+            'scholarshipId.required' => 'Selecciona un becado.',
+            'startMonth.required' => 'Selecciona el mes inicial.',
+            'endMonth.required' => 'Selecciona el mes final.',
+            'endMonth.gte' => 'El mes final debe ser igual o posterior al mes inicial.',
+            'year.required' => 'Indica el año de la papeleta.',
+            'photo.required' => 'La foto de la papeleta es obligatoria.',
+            'photo.image' => 'La foto debe ser una imagen válida.',
+            'photo.max' => 'La foto no puede exceder los 5MB.',
+            'grades.required' => 'Agrega al menos una nota.',
+            'grades.min' => 'Agrega al menos una nota.',
+            'grades.*.subject.required' => 'El nombre de la materia es obligatorio.',
+            'grades.*.grade.required' => 'La nota es obligatoria.',
+            'grades.*.grade.numeric' => 'La nota debe ser un número entre 0 y 10.',
+            'grades.*.grade.min' => 'La nota debe estar entre 0 y 10.',
+            'grades.*.grade.max' => 'La nota debe estar entre 0 y 10.',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $scholarship = Scholarship::findOrFail($validated['scholarshipId']);
+            $fileName = 'papeleta-'.$validated['year'].'-'.$validated['startMonth'].'-'.$validated['endMonth'].'-'.now()->timestamp.'-'.Str::random(4).'.'.($validated['photo']->getClientOriginalExtension() ?: 'jpg');
+            $path = $validated['photo']->storeAs('grades/'.$scholarship->id, $fileName, 'public');
+
+            $report = $scholarship->gradeReports()->create([
+                'start_month' => $validated['startMonth'],
+                'end_month' => $validated['endMonth'],
+                'year' => $validated['year'],
+                'photo' => $path,
+            ]);
+
+            foreach ($validated['grades'] as $grade) {
+                $report->notes()->create([
+                    'subject' => trim($grade['subject']),
+                    'grade' => $grade['grade'],
+                ]);
+            }
+
+            DB::commit();
+
+            $this->showCreate = false;
+            $this->reset('photo', 'scholarshipId');
+            $this->grades = [['subject' => '', 'grade' => '']];
+            $this->resetValidation();
+
+            Flux::toast(
+                heading: 'Papeleta registrada',
+                text: 'La papeleta se agregó al becado correctamente.',
+                variant: 'success',
+            );
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Error al crear papeleta desde admin', ['error' => $e->getMessage()]);
+
+            Flux::toast(
+                heading: 'Error',
+                text: 'No se pudo registrar la papeleta.',
+                variant: 'danger',
+            );
+        }
+    }
+
+    public function toggleEditable(int $reportId): void
+    {
+        $report = GradeReport::findOrFail($reportId);
+        $report->update(['is_editable' => ! $report->is_editable]);
+
+        Flux::toast(
+            heading: $report->is_editable ? 'Papeleta editable' : 'Papeleta bloqueada',
+            text: $report->is_editable
+                ? 'El becado ya puede editar esta papeleta.'
+                : 'El becado ya no puede editar esta papeleta.',
+            variant: 'success',
+        );
     }
 
     public function updatedSearch(): void

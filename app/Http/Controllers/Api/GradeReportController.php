@@ -58,6 +58,22 @@ class GradeReportController extends Controller
             return response()->json(['message' => 'No tienes un perfil de becado asignado.'], 403);
         }
 
+        return $this->createForScholarship($request, $scholarship);
+    }
+
+    public function adminStore(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'scholarship_id' => ['required', 'integer', 'exists:scholarships,id'],
+        ]);
+
+        $scholarship = Scholarship::findOrFail($validated['scholarship_id']);
+
+        return $this->createForScholarship($request, $scholarship);
+    }
+
+    private function createForScholarship(Request $request, Scholarship $scholarship): JsonResponse
+    {
         $grades = $request->input('grades');
 
         if (is_string($grades)) {
@@ -94,20 +110,13 @@ class GradeReportController extends Controller
             'grades.*.grade.max' => 'La nota debe estar entre 0 y 10.',
         ]);
 
-        $photo = $request->file('photo');
-        $fileName = 'papeleta-'
-            .$validated['year']
-            .'-'
-            .$validated['start_month']
-            .'-'
-            .$validated['end_month']
-            .'-'
-            .now()->timestamp
-            .'-'
-            .Str::random(4)
-            .'.'
-            .($photo->getClientOriginalExtension() ?: 'jpg');
-        $path = $photo->storeAs('grades/'.$scholarship->id, $fileName, 'public');
+        $path = $this->storePhoto(
+            $request->file('photo'),
+            $scholarship->id,
+            $validated['start_month'],
+            $validated['end_month'],
+            $validated['year']
+        );
 
         $report = DB::transaction(function () use ($scholarship, $validated, $path) {
             $report = $scholarship->gradeReports()->create([
@@ -133,12 +142,104 @@ class GradeReportController extends Controller
         ], 201);
     }
 
+    public function update(Request $request, GradeReport $gradeReport): JsonResponse
+    {
+        $scholarship = $request->user()->scholarship;
+
+        if (! $scholarship || (int) $gradeReport->scholarship_id !== (int) $scholarship->id) {
+            return response()->json(['message' => 'Papeleta no encontrada.'], 404);
+        }
+
+        if (! $gradeReport->is_editable) {
+            return response()->json([
+                'message' => 'Esta papeleta no se puede editar. El administrador debe habilitarla.',
+            ], 403);
+        }
+
+        $grades = $request->input('grades');
+
+        if (is_string($grades)) {
+            $decoded = json_decode($grades, true);
+            $grades = is_array($decoded) ? $decoded : null;
+        }
+
+        if (is_array($grades)) {
+            $request->merge(['grades' => $grades]);
+        }
+
+        $validated = $request->validate([
+            'start_month' => ['required', 'integer', 'min:1', 'max:12'],
+            'end_month' => ['required', 'integer', 'min:1', 'max:12', 'gte:start_month'],
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'grades' => ['required', 'array', 'min:1'],
+            'grades.*.subject' => ['required', 'string', 'max:255'],
+            'grades.*.grade' => ['required', 'numeric', 'min:0', 'max:10'],
+        ], [
+            'start_month.required' => 'Selecciona el mes inicial.',
+            'end_month.required' => 'Selecciona el mes final.',
+            'end_month.gte' => 'El mes final debe ser igual o posterior al mes inicial.',
+            'year.required' => 'Indica el año de la papeleta.',
+            'photo.image' => 'La foto debe ser una imagen válida.',
+            'photo.max' => 'La foto no puede exceder los 5MB.',
+            'grades.required' => 'Agrega al menos una nota.',
+            'grades.min' => 'Agrega al menos una nota.',
+            'grades.*.subject.required' => 'El nombre de la materia es obligatorio.',
+            'grades.*.grade.required' => 'La nota es obligatoria.',
+            'grades.*.grade.numeric' => 'La nota debe ser un número entre 0 y 10.',
+            'grades.*.grade.min' => 'La nota debe estar entre 0 y 10.',
+            'grades.*.grade.max' => 'La nota debe estar entre 0 y 10.',
+        ]);
+
+        DB::transaction(function () use ($request, $validated, $gradeReport, $scholarship) {
+            $data = [
+                'start_month' => $validated['start_month'],
+                'end_month' => $validated['end_month'],
+                'year' => $validated['year'],
+            ];
+
+            if ($request->hasFile('photo')) {
+                if ($gradeReport->photo) {
+                    Storage::disk('public')->delete($gradeReport->photo);
+                }
+                $data['photo'] = $this->storePhoto(
+                    $request->file('photo'),
+                    $scholarship->id,
+                    $validated['start_month'],
+                    $validated['end_month'],
+                    $validated['year']
+                );
+            }
+
+            $gradeReport->update($data);
+            $gradeReport->notes()->delete();
+
+            foreach ($validated['grades'] as $grade) {
+                $gradeReport->notes()->create([
+                    'subject' => trim($grade['subject']),
+                    'grade' => $grade['grade'],
+                ]);
+            }
+        });
+
+        return response()->json([
+            'message' => 'Papeleta actualizada correctamente.',
+            'data' => ApiPresenter::gradeReport($gradeReport->fresh()->load('notes')),
+        ]);
+    }
+
     public function destroy(Request $request, GradeReport $gradeReport): JsonResponse
     {
         $scholarship = $request->user()->scholarship;
 
         if (! $scholarship || (int) $gradeReport->scholarship_id !== (int) $scholarship->id) {
             return response()->json(['message' => 'Papeleta no encontrada.'], 404);
+        }
+
+        if (! $gradeReport->is_editable) {
+            return response()->json([
+                'message' => 'Esta papeleta no se puede eliminar. El administrador debe habilitarla.',
+            ], 403);
         }
 
         if ($gradeReport->photo) {
@@ -148,6 +249,22 @@ class GradeReportController extends Controller
         $gradeReport->delete();
 
         return response()->json(['message' => 'Papeleta eliminada correctamente.']);
+    }
+
+    public function toggleEditable(Request $request, GradeReport $gradeReport): JsonResponse
+    {
+        $validated = $request->validate([
+            'editable' => ['required', 'boolean'],
+        ]);
+
+        $gradeReport->update(['is_editable' => (bool) $validated['editable']]);
+
+        return response()->json([
+            'message' => $gradeReport->is_editable
+                ? 'La papeleta ahora es editable.'
+                : 'La papeleta ya no es editable.',
+            'data' => ApiPresenter::gradeReport($gradeReport->fresh()->load(['notes', 'scholarship'])),
+        ]);
     }
 
     public function adminIndex(Request $request): JsonResponse
@@ -214,6 +331,24 @@ class GradeReportController extends Controller
                 ],
             ],
         ]);
+    }
+
+    private function storePhoto($photo, int $scholarshipId, int $startMonth, int $endMonth, int $year): string
+    {
+        $fileName = 'papeleta-'
+            .$year
+            .'-'
+            .$startMonth
+            .'-'
+            .$endMonth
+            .'-'
+            .now()->timestamp
+            .'-'
+            .Str::random(4)
+            .'.'
+            .($photo->getClientOriginalExtension() ?: 'jpg');
+
+        return $photo->storeAs('grades/'.$scholarshipId, $fileName, 'public');
     }
 
     private function averageGrade($reports): ?float

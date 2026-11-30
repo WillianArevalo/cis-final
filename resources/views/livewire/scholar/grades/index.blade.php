@@ -44,9 +44,13 @@
         <flux:card class="lg:col-span-2">
             <form wire:submit.prevent="save" class="flex flex-col gap-4">
                 <div class="space-y-1">
-                    <flux:heading size="lg">Agregar papeleta</flux:heading>
+                    <flux:heading size="lg">
+                        {{ $editingId ? 'Editar papeleta' : 'Agregar papeleta' }}
+                    </flux:heading>
                     <flux:text class="text-sm text-zinc-600 dark:text-zinc-300">
-                        Una sola foto para todo el rango. Luego agrega las materias y notas.
+                        {{ $editingId
+                            ? 'Actualiza el rango, la foto o las notas de esta papeleta.'
+                            : 'Una sola foto para todo el rango. Luego agrega las materias y notas.' }}
                     </flux:text>
                 </div>
 
@@ -64,13 +68,18 @@
                     <flux:input wire:model="year" label="Año" type="number" min="2000" max="2100" />
                 </div>
 
-                <flux:file-upload wire:model="photo" label="Foto de la papeleta" accept="image/*" max-size="5120">
+                <flux:file-upload wire:model="photo"
+                    label="{{ $editingId ? 'Reemplazar foto (opcional)' : 'Foto de la papeleta' }}"
+                    accept="image/*" max-size="5120">
                     <flux:file-upload.dropzone heading="Sube la foto de la papeleta"
                         text="JPG, PNG o WEBP hasta 5MB" with-progress />
                 </flux:file-upload>
 
                 @if ($photo)
                     <img src="{{ $photo->temporaryUrl() }}" alt="Vista previa de la papeleta"
+                        class="max-h-72 w-full rounded-xl object-contain" />
+                @elseif ($editingId && $currentPhoto)
+                    <img src="{{ Storage::url($currentPhoto) }}" alt="Foto actual de la papeleta"
                         class="max-h-72 w-full rounded-xl object-contain" />
                 @endif
 
@@ -94,9 +103,18 @@
                     @endforeach
                 </div>
 
-                <flux:button variant="primary" type="submit" icon="plus" class="w-full">
-                    Guardar papeleta
-                </flux:button>
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    @if ($editingId)
+                        <flux:button type="button" variant="ghost" icon="x-mark" class="w-full sm:flex-1"
+                            wire:click="cancelEdit">
+                            Cancelar edición
+                        </flux:button>
+                    @endif
+                    <flux:button variant="primary" type="submit" icon="{{ $editingId ? 'check' : 'plus' }}"
+                        class="w-full sm:flex-1">
+                        {{ $editingId ? 'Guardar cambios' : 'Guardar papeleta' }}
+                    </flux:button>
+                </div>
             </form>
         </flux:card>
 
@@ -118,13 +136,24 @@
                                 <flux:badge color="green" size="sm">
                                     {{ number_format((float) $report->notes->avg('grade'), 2) }}
                                 </flux:badge>
+                                @if ($report->is_editable)
+                                    <flux:badge color="amber" size="sm" icon="pencil-square">Editable</flux:badge>
+                                @else
+                                    <flux:badge color="zinc" size="sm" icon="lock-closed">Bloqueada</flux:badge>
+                                @endif
                             </div>
                             <flux:text class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                                 {{ $report->notes->count() }} materia(s)
                             </flux:text>
                         </div>
-                        <flux:button variant="ghost" size="sm" icon="trash"
-                            wire:click="confirmDelete({{ $report->id }})" />
+                        <div class="flex items-center gap-1">
+                            @if ($report->is_editable)
+                                <flux:button variant="ghost" size="sm" icon="pencil-square"
+                                    wire:click="edit({{ $report->id }})" />
+                                <flux:button variant="ghost" size="sm" icon="trash"
+                                    wire:click="confirmDelete({{ $report->id }})" />
+                            @endif
+                        </div>
                     </div>
 
                     <div class="grid gap-2 sm:grid-cols-2">

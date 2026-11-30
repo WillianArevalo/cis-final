@@ -41,6 +41,7 @@ Route::prefix('v1')->group(function () {
             Route::post('scholar/reports/{report}', [ScholarReportController::class, 'update']);
             Route::get('scholar/grade-reports', [GradeReportController::class, 'scholarIndex']);
             Route::post('scholar/grade-reports', [GradeReportController::class, 'store']);
+            Route::post('scholar/grade-reports/{gradeReport}', [GradeReportController::class, 'update']);
             Route::delete('scholar/grade-reports/{gradeReport}', [GradeReportController::class, 'destroy']);
         });
 
@@ -77,6 +78,8 @@ Route::prefix('v1')->group(function () {
             Route::post('projects/{project}/non-required-months', [ProjectController::class, 'updateNonRequiredMonths']);
 
             Route::get('grade-reports', [GradeReportController::class, 'adminIndex']);
+            Route::post('grade-reports', [GradeReportController::class, 'adminStore']);
+            Route::post('grade-reports/{gradeReport}/editable', [GradeReportController::class, 'toggleEditable']);
 
             Route::get('reports/{report}', [AdminReportController::class, 'show']);
             Route::post('reports/{report}/editable', [AdminReportController::class, 'toggleEditable']);

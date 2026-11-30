@@ -1,10 +1,15 @@
 @push('title', 'Notas de becados')
 <div class="flex flex-col gap-6">
-    <div class="space-y-1">
-        <flux:heading size="xl">Notas de becados</flux:heading>
-        <flux:text class="text-sm text-zinc-600 dark:text-zinc-300">
-            Papeletas de notas subidas por los becados, agrupadas por nivel educativo.
-        </flux:text>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="space-y-1">
+            <flux:heading size="xl">Notas de becados</flux:heading>
+            <flux:text class="text-sm text-zinc-600 dark:text-zinc-300">
+                Papeletas de notas subidas por los becados, agrupadas por nivel educativo.
+            </flux:text>
+        </div>
+        <flux:button variant="primary" icon="plus" wire:click="openCreate">
+            Agregar papeleta
+        </flux:button>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -105,8 +110,18 @@
                                     <flux:badge color="green" size="sm">
                                         {{ number_format((float) $report->notes->avg('grade'), 2) }}
                                     </flux:badge>
+                                    @if ($report->is_editable)
+                                        <flux:badge color="amber" size="sm" icon="pencil-square">Editable</flux:badge>
+                                    @else
+                                        <flux:badge color="zinc" size="sm" icon="lock-closed">Bloqueada</flux:badge>
+                                    @endif
                                 </div>
                             </div>
+                            <flux:button size="sm" variant="ghost"
+                                icon="{{ $report->is_editable ? 'lock-closed' : 'pencil-square' }}"
+                                wire:click="toggleEditable({{ $report->id }})">
+                                {{ $report->is_editable ? 'Bloquear' : 'Hacer editable' }}
+                            </flux:button>
                         </div>
 
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -141,4 +156,78 @@
     <div>
         {{ $reports->links() }}
     </div>
+
+    <flux:modal wire:model="showCreate" class="w-full max-w-3xl">
+        <form wire:submit.prevent="create" class="flex flex-col gap-4">
+            <div class="space-y-1">
+                <flux:heading size="xl">Agregar papeleta</flux:heading>
+                <flux:text class="text-sm">
+                    Registra una papeleta de notas para un becado. La papeleta quedará bloqueada
+                    para el becado hasta que la habilites.
+                </flux:text>
+            </div>
+
+            <flux:select wire:model="scholarshipId" label="Becado">
+                <flux:select.option value="">Selecciona un becado</flux:select.option>
+                @foreach ($scholars as $scholar)
+                    <flux:select.option value="{{ $scholar['id'] }}">
+                        {{ $scholar['name'] }} · {{ $scholar['institution'] ?? 'Sin institución' }}
+                    </flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <div class="grid grid-cols-3 gap-3">
+                <flux:select wire:model="startMonth" label="Desde">
+                    @foreach ($months as $number => $label)
+                        <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:select wire:model="endMonth" label="Hasta">
+                    @foreach ($months as $number => $label)
+                        <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:input wire:model="year" label="Año" type="number" min="2000" max="2100" />
+            </div>
+
+            <flux:file-upload wire:model="photo" label="Foto de la papeleta" accept="image/*" max-size="5120">
+                <flux:file-upload.dropzone heading="Sube la foto de la papeleta"
+                    text="JPG, PNG o WEBP hasta 5MB" with-progress />
+            </flux:file-upload>
+
+            @if ($photo)
+                <img src="{{ $photo->temporaryUrl() }}" alt="Vista previa de la papeleta"
+                    class="max-h-64 w-full rounded-xl object-contain" />
+            @endif
+
+            <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <flux:heading size="sm">Notas del rango</flux:heading>
+                    <flux:button type="button" size="sm" variant="ghost" icon="plus" wire:click="addGradeRow">
+                        Agregar materia
+                    </flux:button>
+                </div>
+
+                @foreach ($grades as $index => $grade)
+                    <div class="grid grid-cols-[1fr_7rem_2rem] items-end gap-2" wire:key="admin-grade-row-{{ $index }}">
+                        <flux:input wire:model="grades.{{ $index }}.subject" label="Materia"
+                            placeholder="Ej. Matemáticas" />
+                        <flux:input wire:model="grades.{{ $index }}.grade" label="Nota" type="number"
+                            step="0.01" min="0" max="10" placeholder="8.5" />
+                        <flux:button type="button" size="sm" variant="ghost" icon="trash"
+                            wire:click="removeGradeRow({{ $index }})" />
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="flex items-center justify-end gap-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showCreate', false)">
+                    Cancelar
+                </flux:button>
+                <flux:button variant="primary" type="submit" icon="plus">
+                    Guardar papeleta
+                </flux:button>
+            </div>
+        </form>
+    </flux:modal>
 </div>

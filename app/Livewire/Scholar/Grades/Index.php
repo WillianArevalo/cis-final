@@ -27,6 +27,10 @@ class Index extends Component
 
     public array $grades = [['subject' => '', 'grade' => '']];
 
+    public ?int $editingId = null;
+
+    public ?string $currentPhoto = null;
+
     public array $months = [];
 
     public bool $showDelete = false;
@@ -64,6 +68,54 @@ class Index extends Component
         $this->grades = array_values($this->grades);
     }
 
+    public function edit(int $reportId): void
+    {
+        if (! $this->scholarship) {
+            return;
+        }
+
+        $report = $this->scholarship->gradeReports()
+            ->with('notes')
+            ->findOrFail($reportId);
+
+        if (! $report->is_editable) {
+            Flux::toast(
+                heading: 'Papeleta bloqueada',
+                text: 'El administrador debe habilitar la edición de esta papeleta.',
+                variant: 'danger',
+            );
+
+            return;
+        }
+
+        $this->editingId = $report->id;
+        $this->startMonth = $report->start_month;
+        $this->endMonth = $report->end_month;
+        $this->year = $report->year;
+        $this->currentPhoto = $report->photo;
+        $this->photo = null;
+        $this->grades = $report->notes
+            ->map(fn ($note) => [
+                'subject' => $note->subject,
+                'grade' => (string) $note->grade,
+            ])
+            ->values()
+            ->all();
+
+        if (count($this->grades) === 0) {
+            $this->grades = [['subject' => '', 'grade' => '']];
+        }
+
+        $this->resetValidation();
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->reset('editingId', 'currentPhoto', 'photo');
+        $this->grades = [['subject' => '', 'grade' => '']];
+        $this->resetValidation();
+    }
+
     public function save(): void
     {
         if (! $this->scholarship) {
@@ -76,6 +128,24 @@ class Index extends Component
             return;
         }
 
+        $editing = null;
+
+        if ($this->editingId) {
+            $editing = $this->scholarship->gradeReports()->findOrFail($this->editingId);
+
+            if (! $editing->is_editable) {
+                $this->cancelEdit();
+
+                Flux::toast(
+                    heading: 'Papeleta bloqueada',
+                    text: 'El administrador debe habilitar la edición de esta papeleta.',
+                    variant: 'danger',
+                );
+
+                return;
+            }
+        }
+
         $this->grades = array_values(array_filter(
             $this->grades,
             fn ($grade) => trim((string) ($grade['subject'] ?? '')) !== ''
@@ -86,7 +156,12 @@ class Index extends Component
             'startMonth' => ['required', 'integer', 'min:1', 'max:12'],
             'endMonth' => ['required', 'integer', 'min:1', 'max:12', 'gte:startMonth'],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
-            'photo' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'photo' => [
+                $editing ? 'nullable' : 'required',
+                'image',
+                'mimes:jpeg,png,jpg,gif,webp',
+                'max:5120',
+            ],
             'grades' => ['required', 'array', 'min:1'],
             'grades.*.subject' => ['required', 'string', 'max:255'],
             'grades.*.grade' => ['required', 'numeric', 'min:0', 'max:10'],
@@ -110,15 +185,28 @@ class Index extends Component
         try {
             DB::beginTransaction();
 
-            $fileName = 'papeleta-'.$validated['year'].'-'.$validated['startMonth'].'-'.$validated['endMonth'].'-'.now()->timestamp.'-'.Str::random(4).'.'.($validated['photo']->getClientOriginalExtension() ?: 'jpg');
-            $path = $validated['photo']->storeAs('grades/'.$this->scholarship->id, $fileName, 'public');
-
-            $report = $this->scholarship->gradeReports()->create([
+            $data = [
                 'start_month' => $validated['startMonth'],
                 'end_month' => $validated['endMonth'],
                 'year' => $validated['year'],
-                'photo' => $path,
-            ]);
+            ];
+
+            if (! empty($validated['photo'])) {
+                if ($editing?->photo) {
+                    Storage::disk('public')->delete($editing->photo);
+                }
+
+                $fileName = 'papeleta-'.$validated['year'].'-'.$validated['startMonth'].'-'.$validated['endMonth'].'-'.now()->timestamp.'-'.Str::random(4).'.'.($validated['photo']->getClientOriginalExtension() ?: 'jpg');
+                $data['photo'] = $validated['photo']->storeAs('grades/'.$this->scholarship->id, $fileName, 'public');
+            }
+
+            if ($editing) {
+                $editing->update($data);
+                $editing->notes()->delete();
+                $report = $editing;
+            } else {
+                $report = $this->scholarship->gradeReports()->create($data);
+            }
 
             foreach ($validated['grades'] as $grade) {
                 $report->notes()->create([
@@ -129,13 +217,15 @@ class Index extends Component
 
             DB::commit();
 
-            $this->reset('photo');
+            $this->reset('photo', 'editingId', 'currentPhoto');
             $this->grades = [['subject' => '', 'grade' => '']];
             $this->resetValidation();
 
             Flux::toast(
-                heading: 'Papeleta registrada',
-                text: 'Las notas se guardaron correctamente.',
+                heading: $editing ? 'Papeleta actualizada' : 'Papeleta registrada',
+                text: $editing
+                    ? 'Los cambios se guardaron correctamente.'
+                    : 'Las notas se guardaron correctamente.',
                 variant: 'success',
             );
         } catch (\Exception $e) {
@@ -164,6 +254,19 @@ class Index extends Component
 
         $report = GradeReport::where('scholarship_id', $this->scholarship->id)
             ->findOrFail($this->deletingId);
+
+        if (! $report->is_editable) {
+            $this->showDelete = false;
+            $this->deletingId = null;
+
+            Flux::toast(
+                heading: 'Papeleta bloqueada',
+                text: 'El administrador debe habilitarla antes de eliminarla.',
+                variant: 'danger',
+            );
+
+            return;
+        }
 
         if ($report->photo) {
             Storage::disk('public')->delete($report->photo);

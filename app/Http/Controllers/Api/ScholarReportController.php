@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Report;
-use App\Models\Scholarship;
 use App\Support\ApiPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +19,7 @@ class ScholarReportController extends Controller
         $scholarship = $request->user()->scholarship;
         $project = $scholarship?->project;
 
-        if (!$project) {
+        if (! $project) {
             return response()->json([
                 'data' => [
                     'scholarship' => $scholarship ? ApiPresenter::scholarship($scholarship->load(['community', 'project', 'user'])) : null,
@@ -40,16 +39,22 @@ class ScholarReportController extends Controller
             ->keyBy(fn (Report $report) => Str::lower((string) $report->month));
 
         $currentMonth = (int) now()->month;
+        $nonRequiredMonths = array_map('strtolower', $project->non_required_months ?? []);
         $cards = [];
 
         foreach ($this->months() as $monthNumber => $monthName) {
             $monthKey = Str::lower($monthName);
             $report = $reports->get($monthKey);
+            $isNotRequired = in_array($monthKey, $nonRequiredMonths, true);
 
-            if ($monthNumber < $currentMonth) {
-                $status = $report ? 'sent' : 'overdue';
+            if ($report) {
+                $status = 'sent';
+            } elseif ($isNotRequired) {
+                $status = 'not_required';
+            } elseif ($monthNumber < $currentMonth) {
+                $status = 'overdue';
             } elseif ($monthNumber === $currentMonth) {
-                $status = $report ? 'sent' : 'pending';
+                $status = 'pending';
             } else {
                 $status = 'future';
             }
@@ -60,6 +65,7 @@ class ScholarReportController extends Controller
                 'month_key' => $monthKey,
                 'month_number' => $monthNumber,
                 'status' => $status,
+                'non_required' => $isNotRequired,
                 'report' => $report ? ApiPresenter::reportSummary($report) : null,
                 'date_text' => $report ? ApiPresenter::dateText($report) : null,
                 'can_create' => (bool) $project->accept && in_array($status, ['pending', 'overdue'], true),
@@ -83,7 +89,7 @@ class ScholarReportController extends Controller
     {
         $scholarship = $request->user()->scholarship;
 
-        if (!$scholarship?->project_id || (int) $report->project_id !== (int) $scholarship->project_id) {
+        if (! $scholarship?->project_id || (int) $report->project_id !== (int) $scholarship->project_id) {
             return response()->json(['message' => 'Reporte no encontrado.'], 404);
         }
 
@@ -116,11 +122,11 @@ class ScholarReportController extends Controller
         $scholarship = $request->user()->scholarship;
         $project = $scholarship?->project;
 
-        if (!$project) {
+        if (! $project) {
             return response()->json(['message' => 'No tienes un proyecto asignado.'], 403);
         }
 
-        if (!$project->accept) {
+        if (! $project->accept) {
             return response()->json([
                 'message' => 'Tu proyecto aún no ha sido aceptado por el comité.',
             ], 403);
@@ -136,6 +142,10 @@ class ScholarReportController extends Controller
         }
 
         $monthKey = Str::lower($this->months()[$monthNumber]);
+
+        if (in_array($monthKey, array_map('strtolower', $project->non_required_months ?? []), true)) {
+            return response()->json(['message' => 'Este mes no requiere reporte.'], 403);
+        }
 
         if ($project->reports()->whereRaw('LOWER(month) = ?', [$monthKey])->exists()) {
             return response()->json(['message' => 'Ya has enviado un reporte para este mes.'], 403);
@@ -170,11 +180,11 @@ class ScholarReportController extends Controller
     {
         $scholarship = $request->user()->scholarship;
 
-        if (!$scholarship?->project_id || (int) $report->project_id !== (int) $scholarship->project_id) {
+        if (! $scholarship?->project_id || (int) $report->project_id !== (int) $scholarship->project_id) {
             return response()->json(['message' => 'Reporte no encontrado.'], 404);
         }
 
-        if (!$report->is_editable) {
+        if (! $report->is_editable) {
             return response()->json(['message' => 'Este reporte no se puede editar.'], 403);
         }
 
@@ -205,7 +215,7 @@ class ScholarReportController extends Controller
 
             $this->syncAssists($report, $project, $validated['assists'] ?? []);
 
-            if (!empty($validated['removed_image_ids'])) {
+            if (! empty($validated['removed_image_ids'])) {
                 $images = $report->images()->whereIn('id', $validated['removed_image_ids'])->get();
                 foreach ($images as $image) {
                     if ($image->path) {
@@ -255,11 +265,11 @@ class ScholarReportController extends Controller
 
     private function storeImages(Request $request, Report $report, $project, string $monthKey, string $field = 'images'): void
     {
-        if (!$request->hasFile($field)) {
+        if (! $request->hasFile($field)) {
             return;
         }
 
-        $directory = Str::slug($project->name) . '/' . $monthKey;
+        $directory = Str::slug($project->name).'/'.$monthKey;
 
         foreach ($request->file($field) as $image) {
             $report->images()->create([

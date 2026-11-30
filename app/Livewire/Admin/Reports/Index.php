@@ -14,12 +14,45 @@ class Index extends Component
 {
     public $project = null;
 
+    public array $months = [];
+
+    public array $nonRequiredMonths = [];
+
     public $showDelete = false;
+
     public $reportToDelete = null;
 
     public function mount($projectId)
     {
         $this->project = Project::findOrFail($projectId);
+        $this->months = collect(range(1, 12))
+            ->mapWithKeys(function (int $month) {
+                $name = now()->setDate((int) now()->year, $month, 1)->locale('es')->monthName;
+
+                return [strtolower($name) => ucfirst($name)];
+            })
+            ->all();
+        $this->nonRequiredMonths = array_values($this->project->non_required_months ?? []);
+    }
+
+    public function saveNonRequiredMonths(): void
+    {
+        $this->validate([
+            'nonRequiredMonths' => ['array'],
+            'nonRequiredMonths.*' => ['string', 'in:'.implode(',', array_keys($this->months))],
+        ], [
+            'nonRequiredMonths.*.in' => 'Uno de los meses seleccionados no es válido.',
+        ]);
+
+        $this->project->update([
+            'non_required_months' => array_values(array_unique($this->nonRequiredMonths)),
+        ]);
+
+        Flux::toast(
+            heading: 'Meses actualizados',
+            text: 'Los meses sin reporte obligatorio se guardaron correctamente.',
+            variant: 'success',
+        );
     }
 
     public function makeEditable($reportId)

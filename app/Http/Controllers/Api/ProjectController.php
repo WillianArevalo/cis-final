@@ -44,7 +44,7 @@ class ProjectController extends Controller
                         ->orWhere('location', 'like', "%{$search}%");
                 });
             })
-            ->when(!empty($validated['community_id']), fn ($query) => $query->where('community_id', $validated['community_id']))
+            ->when(! empty($validated['community_id']), fn ($query) => $query->where('community_id', $validated['community_id']))
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
 
@@ -205,6 +205,37 @@ class ProjectController extends Controller
         return response()->json(['message' => 'Proyecto eliminado correctamente.']);
     }
 
+    public function updateNonRequiredMonths(Request $request, Project $project): JsonResponse
+    {
+        $monthKeys = $this->monthKeys();
+
+        $validated = $request->validate([
+            'months' => ['present', 'array'],
+            'months.*' => ['string', 'in:'.implode(',', $monthKeys)],
+        ], [
+            'months.present' => 'Debes enviar la lista de meses.',
+            'months.array' => 'La lista de meses no es válida.',
+            'months.*.in' => 'Uno de los meses seleccionados no es válido.',
+        ]);
+
+        $project->update([
+            'non_required_months' => array_values(array_unique($validated['months'])),
+        ]);
+
+        $project->load([
+            'community',
+            'sentBy',
+            'specificObjetives',
+            'scholarships.community',
+            'scholarships.user',
+        ]);
+
+        return response()->json([
+            'message' => 'Los meses sin reporte obligatorio se actualizaron correctamente.',
+            'data' => ApiPresenter::project($project),
+        ]);
+    }
+
     public function accept(Project $project): JsonResponse
     {
         $missing = ApiPresenter::missingProjectFields($project);
@@ -216,7 +247,7 @@ class ProjectController extends Controller
             ], 422);
         }
 
-        if (!$project->accept) {
+        if (! $project->accept) {
             $project->update(['accept' => true]);
         }
 
@@ -307,15 +338,29 @@ class ProjectController extends Controller
 
     private function storeFile(Request $request, string $field, string $directory, string $name): ?string
     {
-        if (!$request->hasFile($field)) {
+        if (! $request->hasFile($field)) {
             return null;
         }
 
         $file = $request->file($field);
         $extension = $file->getClientOriginalExtension() ?: 'bin';
-        $fileName = Str::slug($name) . '-' . $field . '-' . now()->timestamp . '-' . Str::random(4) . '.' . $extension;
+        $fileName = Str::slug($name).'-'.$field.'-'.now()->timestamp.'-'.Str::random(4).'.'.$extension;
 
         return $file->storeAs($directory, $fileName, 'public');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function monthKeys(): array
+    {
+        $months = [];
+
+        for ($month = 1; $month <= 12; $month++) {
+            $months[] = Str::lower(now()->setDate((int) now()->year, $month, 1)->locale('es')->monthName);
+        }
+
+        return $months;
     }
 
     private function uniqueSlug(string $name, ?int $ignoreId = null): string
@@ -325,7 +370,7 @@ class ProjectController extends Controller
         $counter = 2;
 
         while (Project::where('slug', $slug)->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))->exists()) {
-            $slug = $base . '-' . $counter;
+            $slug = $base.'-'.$counter;
             $counter++;
         }
 

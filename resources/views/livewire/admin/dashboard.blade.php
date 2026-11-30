@@ -126,6 +126,8 @@
                         <flux:table.cell>
                             @if ($report)
                                 <flux:badge color="green" icon="check-circle" size="sm">Enviado</flux:badge>
+                            @elseif (in_array(strtolower($currentMonth), array_map('strtolower', $project->non_required_months ?? []), true))
+                                <flux:badge color="sky" icon="calendar-days" size="sm">No requerido</flux:badge>
                             @else
                                 <flux:badge color="red" icon="x-circle" size="sm">Sin reporte</flux:badge>
                             @endif

@@ -8,9 +8,14 @@ use Livewire\Component;
 class Home extends Component
 {
     public $scholarship = null;
+
     public $project = null;
+
     public $month = null;
+
     public $reportOfTheMonth = null;
+
+    public bool $notRequired = false;
 
     public function mount()
     {
@@ -19,8 +24,12 @@ class Home extends Component
 
         $this->month = now()->locale('es')->monthName;
         if ($this->project) {
-
-            $this->reportOfTheMonth = $this->project->reports()->where("month", $this->month)->first();
+            $this->notRequired = in_array(
+                strtolower($this->month),
+                array_map('strtolower', $this->project->non_required_months ?? []),
+                true
+            );
+            $this->reportOfTheMonth = $this->project->reports()->where('month', $this->month)->first();
         }
     }
 

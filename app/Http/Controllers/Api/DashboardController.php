@@ -32,13 +32,20 @@ class DashboardController extends Controller
             ->filter(fn (Project $project) => $project->reports->isNotEmpty())
             ->count();
 
+        $projectsWithoutReport = $projects
+            ->filter(function (Project $project) use ($monthKey) {
+                return $project->reports->isEmpty()
+                    && ! in_array($monthKey, array_map('strtolower', $project->non_required_months ?? []), true);
+            })
+            ->count();
+
         $stats = [
             'projects' => $projects->count(),
             'communities' => Community::count(),
             'scholarships' => Scholarship::count(),
             'reports_this_month' => Report::where('month', $monthKey)->count(),
             'projects_with_report' => $projectsWithReport,
-            'projects_without_report' => $projects->count() - $projectsWithReport,
+            'projects_without_report' => $projectsWithoutReport,
         ];
 
         return response()->json([

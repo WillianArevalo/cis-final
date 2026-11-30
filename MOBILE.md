@@ -126,10 +126,13 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | --- | --- | --- |
 | GET | `/scholar/project` | Proyecto, comunidades y beca del usuario |
 | POST | `/scholar/project` | Crear/actualizar proyecto (multipart) |
-| GET | `/scholar/reports` | 12 meses con estado y proyecto |
+| GET | `/scholar/reports` | 12 meses con estado (`sent`, `pending`, `overdue`, `future`, `not_required`) |
 | GET | `/scholar/reports/{id}` | Detalle del reporte |
 | POST | `/scholar/reports` | Enviar reporte (multipart) |
 | POST | `/scholar/reports/{id}` | Editar reporte editable (multipart) |
+| GET | `/scholar/grades` | Notas del becado y promedio |
+| POST | `/scholar/grades` | Subir nota (multipart: `subject`, `grade`, `photo`) |
+| DELETE | `/scholar/grades/{id}` | Eliminar nota propia |
 
 ### Administración
 
@@ -149,11 +152,47 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | GET/POST/DELETE | `/admin/projects/{id}` | Ver/editar/eliminar proyecto |
 | POST | `/admin/projects/{id}/accept` | Aceptar proyecto |
 | POST | `/admin/projects/{id}/scholars` | Asignar becados (`scholarship_ids`) |
+| POST | `/admin/projects/{id}/non-required-months` | Meses sin reporte obligatorio (`months`) |
 | GET | `/admin/projects/{id}/reports` | Reportes del proyecto |
+| GET | `/admin/grades` | Resumen y notas de becados (`search`, `study_level`, paginación) |
 | GET | `/admin/reports/{id}` | Detalle de reporte |
 | POST | `/admin/reports/{id}/editable` | Activar/desactivar edición |
 | DELETE | `/admin/reports/{id}` | Eliminar reporte |
 | GET | `/admin/settings` | Estado del sistema |
+
+## Meses sin reporte obligatorio
+
+Los proyectos incluyen `non_required_months` (array de claves en español:
+`enero`, `febrero`, …, `diciembre`). El administrador los actualiza con
+`POST /admin/projects/{id}/non-required-months` enviando `months`.
+En `/scholar/reports` esos meses devuelven `status: "not_required"` y
+`can_create: false`, y no cuentan como atrasados ni como pendientes.
+
+## Notas de becados
+
+Cada nota pertenece al becado autenticado y requiere materia, nota numérica de
+0 a 10 y foto. Se almacenan en `grade_notes` y las imágenes en
+`storage/app/public/grades/{scholarship_id}`. El endpoint de administración
+devuelve un resumen global (`total_notes`, `average`, `scholars_with_notes`,
+`total_scholars`) y notas paginadas con los datos del becado para agruparlas por
+`study_level`.
+
+## Descripciones y obstáculos
+
+Los campos `description` y `obstacles` de los reportes son **HTML**, igual que
+en el editor web (Flux/TipTap). La app móvil usa un editor enriquecido y envía
+HTML compatible (`<p>`, `<strong>`, `<em>`, `<u>`, `<h1>`, `<ul>`, `<ol>`,
+`<li>`, `<blockquote>`, `<a>`, alineación, etc.). El backend los guarda y el
+panel web los muestra con el purificador existente.
+
+## Modo sin conexión (app)
+
+Los borradores son **locales del dispositivo** y no se sincronizan con el
+servidor hasta que el becado pulsa **Enviar**. Se guardan en la carpeta privada
+de la app junto con una copia de las fotos, por lo que no se pierden si se
+cierra la aplicación. La API no necesita cambios: al enviar, la app construye
+el mismo `multipart/form-data` con `description`, `obstacles`, `assists[]` e
+`images[]` que usa el formulario web.
 
 ## Archivos
 

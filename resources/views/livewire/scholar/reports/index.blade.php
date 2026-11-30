@@ -57,6 +57,10 @@
                                 <flux:badge color="red" size="sm" variant="solid" icon="exclamation-triangle">
                                     Atrasado
                                 </flux:badge>
+                            @elseif ($status === 'not_required')
+                                <flux:badge color="sky" size="sm" variant="solid" icon="calendar-days">
+                                    No necesario
+                                </flux:badge>
                             @else
                                 <flux:badge color="zinc" size="sm" variant="solid" icon="lock-closed">
                                     No disponible
@@ -86,6 +90,12 @@
                                     <span>Reporte atrasado de meses anteriores.</span>
                                 </div>
                                 <p>Este reporte debio enviarse antes. Envialo lo antes posible.</p>
+                            @elseif ($status === 'not_required')
+                                <div class="flex items-center gap-2 text-sky-600 dark:text-sky-400">
+                                    <flux:icon name="calendar-days" class="size-5" />
+                                    <span>Este mes no requiere reporte.</span>
+                                </div>
+                                <p>El comité marcó este mes como no necesario, así que no se cuenta como atrasado.</p>
                             @else
                                 <div class="flex items-center gap-2 text-zinc-500">
                                     <flux:icon name="lock-closed" class="size-5" />

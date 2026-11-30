@@ -13,7 +13,9 @@ use Livewire\Component;
 class Dashboard extends Component
 {
     public string $currentMonth = '';
+
     public array $stats = [];
+
     public $projects = [];
 
     public function mount(): void
@@ -33,13 +35,18 @@ class Dashboard extends Component
             return $project->reports->isNotEmpty();
         })->count();
 
+        $projectsWithoutReport = $projects->filter(function ($project) use ($monthKey) {
+            return $project->reports->isEmpty()
+                && ! in_array($monthKey, array_map('strtolower', $project->non_required_months ?? []), true);
+        })->count();
+
         $this->stats = [
             'projects' => $projects->count(),
             'communities' => Community::count(),
             'scholarships' => Scholarship::count(),
             'reportsThisMonth' => Report::where('month', $monthKey)->count(),
             'projectsWithReport' => $projectsWithReport,
-            'projectsWithoutReport' => $projects->count() - $projectsWithReport,
+            'projectsWithoutReport' => $projectsWithoutReport,
         ];
 
         $this->projects = $projects;

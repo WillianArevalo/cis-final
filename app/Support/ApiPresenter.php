@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Community;
+use App\Models\GradeNote;
 use App\Models\Project;
 use App\Models\Report;
 use App\Models\Scholarship;
@@ -38,7 +39,7 @@ class ApiPresenter
 
         $encoded = implode('/', array_map('rawurlencode', explode('/', ltrim($path, '/'))));
 
-        return request()->getSchemeAndHttpHost() . '/storage/' . $encoded;
+        return request()->getSchemeAndHttpHost().'/storage/'.$encoded;
     }
 
     public static function user(User $user): array
@@ -114,6 +115,7 @@ class ApiPresenter
                 ? self::community($project->community)
                 : null,
             'accept' => (bool) $project->accept,
+            'non_required_months' => array_values($project->non_required_months ?? []),
             'sent_by' => $project->relationLoaded('sentBy') && $project->sentBy
                 ? [
                     'id' => $project->sentBy->id,
@@ -222,6 +224,22 @@ class ApiPresenter
         return $data;
     }
 
+    public static function gradeNote(GradeNote $note): array
+    {
+        $note->loadMissing(['scholarship.community', 'scholarship.project', 'scholarship.user']);
+
+        return [
+            'id' => $note->id,
+            'subject' => $note->subject,
+            'grade' => (float) $note->grade,
+            'photo' => self::media($note->photo),
+            'created_at' => optional($note->created_at)?->toIso8601String(),
+            'scholarship' => $note->scholarship
+                ? self::scholarship($note->scholarship)
+                : null,
+        ];
+    }
+
     public static function paginated(LengthAwarePaginator $paginator, callable $mapper): array
     {
         return [
@@ -246,7 +264,7 @@ class ApiPresenter
             $value = $project->{$field};
 
             if (in_array($field, $fileFields, true)) {
-                if (blank($value) || !Storage::disk('public')->exists($value)) {
+                if (blank($value) || ! Storage::disk('public')->exists($value)) {
                     $missing[] = $label;
                 }
 
@@ -254,7 +272,7 @@ class ApiPresenter
             }
 
             if ($field === 'location') {
-                if (blank($value) || !filter_var($value, FILTER_VALIDATE_URL)) {
+                if (blank($value) || ! filter_var($value, FILTER_VALIDATE_URL)) {
                     $missing[] = $label;
                 }
 
@@ -271,7 +289,7 @@ class ApiPresenter
 
     public static function dateText(Report $report): ?string
     {
-        if (!$report->date) {
+        if (! $report->date) {
             return null;
         }
 

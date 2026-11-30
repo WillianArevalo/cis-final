@@ -24,6 +24,10 @@
                     :current="request()->routeIs('scholar.reports.*')" wire:navigate>
                     Reportes
                 </flux:navbar.item>
+                <flux:navbar.item icon="award" href="{{ route('scholar.grades.index') }}"
+                    :current="request()->routeIs('scholar.grades.*')" wire:navigate>
+                    Notas
+                </flux:navbar.item>
                 <flux:navbar.item icon="briefcase" href="{{ route('scholar.project') }}"
                     :current="request()->routeIs('scholar.project')" wire:navigate>
                     Proyecto
@@ -59,6 +63,10 @@
                 <flux:sidebar.item icon="files" href="{{ route('scholar.reports.index') }}"
                     :current="request()->routeIs('scholar.reports.*')">
                     Reportes
+                </flux:sidebar.item>
+                <flux:sidebar.item icon="award" href="{{ route('scholar.grades.index') }}"
+                    :current="request()->routeIs('scholar.grades.*')">
+                    Notas
                 </flux:sidebar.item>
                 <flux:sidebar.item icon="briefcase" href="{{ route('scholar.project') }}"
                     :current="request()->routeIs('scholar.project')">

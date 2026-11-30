@@ -10,7 +10,9 @@ use Livewire\Component;
 class Index extends Component
 {
     public $scholarship = null;
+
     public ?Project $project = null;
+
     public array $cards = [];
 
     public function mount(): void
@@ -18,12 +20,13 @@ class Index extends Component
         $this->scholarship = auth()->user()?->scholarship;
         $this->project = $this->scholarship?->project;
 
-        if (!$this->project) {
+        if (! $this->project) {
             return;
         }
 
         $now = now()->locale('es');
         $currentMonthIndex = (int) $now->month;
+        $nonRequiredMonths = array_map('strtolower', $this->project->non_required_months ?? []);
         $reports = $this->project->reports()->get()
             ->keyBy(fn ($report) => Str::lower($report->month));
 
@@ -36,12 +39,16 @@ class Index extends Component
                 ->monthName;
             $monthKey = Str::lower($monthName);
             $report = $reports->get($monthKey);
+            $isNotRequired = in_array($monthKey, $nonRequiredMonths, true);
 
-            $status = 'future';
-            if ($monthIndex < $currentMonthIndex) {
-                $status = $report ? 'sent' : 'overdue';
+            if ($report) {
+                $status = 'sent';
+            } elseif ($isNotRequired) {
+                $status = 'not_required';
+            } elseif ($monthIndex < $currentMonthIndex) {
+                $status = 'overdue';
             } elseif ($monthIndex === $currentMonthIndex) {
-                $status = $report ? 'sent' : 'pending';
+                $status = 'pending';
             } else {
                 $status = 'future';
             }
@@ -55,6 +62,7 @@ class Index extends Component
                 'month' => Str::upper($monthName),
                 'monthRaw' => $monthName,
                 'status' => $status,
+                'nonRequired' => $isNotRequired,
                 'report' => $report,
                 'dateText' => $dateText,
             ];

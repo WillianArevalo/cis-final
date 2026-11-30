@@ -33,6 +33,10 @@
                     :current="request()->routeIs('admin.scholars.index')" wire:navigate>
                     Becados
                 </flux:sidebar.item>
+                <flux:sidebar.item icon="award" :href="route('admin.grades.index')"
+                    :current="request()->routeIs('admin.grades.index')" wire:navigate>
+                    Notas
+                </flux:sidebar.item>
                 <flux:sidebar.item icon="home" :href="route('admin.communities.index')"
                     :current="request()->routeIs('admin.communities.index')" wire:navigate>
                     Comunidades

@@ -44,6 +44,10 @@ class Create extends Component
             abort(403, 'Tu proyecto aún no ha sido aceptado por el comité.');
         }
 
+        if (in_array(strtolower($month), array_map('strtolower', $this->project->non_required_months ?? []), true)) {
+            abort(403, 'Este mes no requiere reporte.');
+        }
+
         $existingReport = $this->project->reports()->where('month', $month)->first();
         if ($existingReport) {
             abort(403, 'Ya has enviado un reporte para este mes.');

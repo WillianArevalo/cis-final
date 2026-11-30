@@ -18,6 +18,15 @@
                     botón de abajo.
                 </flux:callout.text>
             </flux:callout>
+        @elseif ($notRequired)
+            <flux:callout icon="calendar-days">
+                <flux:callout.heading>
+                    Este mes no requiere reporte
+                </flux:callout.heading>
+                <flux:callout.text>
+                    El comité marcó "{{ $month }}" como un mes sin reporte obligatorio. No se contará como atrasado.
+                </flux:callout.text>
+            </flux:callout>
         @else
             <flux:callout variant="warning" icon="exclamation-triangle">
                 <flux:callout.heading>
@@ -59,12 +68,14 @@
                         Reporte del mes
                     </h2>
                     <flux:heading size="sm" class="mt-2">
-                        No hay reportes disponibles.
+                        {{ $notRequired ? 'No necesario' : 'No hay reportes disponibles.' }}
                     </flux:heading>
                     <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
-                        Aún no se ha subido un reporte para este mes.
+                        {{ $notRequired
+                            ? 'El comité indicó que este mes no requiere reporte.'
+                            : 'Aún no se ha subido un reporte para este mes.' }}
                     </p>
-                    @if ($project && $project->accept)
+                    @if ($project && $project->accept && !$notRequired)
                         <div class="mt-4 flex justify-start">
                             <flux:button variant="primary" icon="plus" as="link"
                                 href="{{ route('scholar.reports.create', ['month' => $month]) }}">

@@ -20,12 +20,12 @@ class Scholarship extends Model
         'project_id',
         'user_id',
         'type',
-        'phone'
+        'phone',
     ];
 
     public function project()
     {
-        return $this->belongsTo(Project::class, "project_id");
+        return $this->belongsTo(Project::class, 'project_id');
     }
 
     public function user()
@@ -35,7 +35,7 @@ class Scholarship extends Model
 
     public function community()
     {
-        return $this->belongsTo(Community::class, "community_id");
+        return $this->belongsTo(Community::class, 'community_id');
     }
 
     public function asks()
@@ -43,15 +43,20 @@ class Scholarship extends Model
         return $this->hasManyThrough(
             Ask::class,
             AskLevel::class,
-            "level",
-            "id",
-            "study_level",
-            "ask_id"
-        )->where("ask_levels.type", $this->type);
+            'level',
+            'id',
+            'study_level',
+            'ask_id'
+        )->where('ask_levels.type', $this->type);
     }
 
     public function answers()
     {
         return $this->hasMany(Answer::class);
+    }
+
+    public function gradeNotes()
+    {
+        return $this->hasMany(GradeNote::class);
     }
 }

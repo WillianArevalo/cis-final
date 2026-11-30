@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminReportController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CommunityController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\GradeNoteController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProjectController;
@@ -38,6 +39,9 @@ Route::prefix('v1')->group(function () {
             Route::get('scholar/reports/{report}', [ScholarReportController::class, 'show']);
             Route::post('scholar/reports', [ScholarReportController::class, 'store']);
             Route::post('scholar/reports/{report}', [ScholarReportController::class, 'update']);
+            Route::get('scholar/grades', [GradeNoteController::class, 'scholarIndex']);
+            Route::post('scholar/grades', [GradeNoteController::class, 'store']);
+            Route::delete('scholar/grades/{gradeNote}', [GradeNoteController::class, 'destroy']);
         });
 
         Route::prefix('admin')->middleware('api.role:admin')->group(function () {
@@ -70,6 +74,9 @@ Route::prefix('v1')->group(function () {
             Route::post('projects/{project}/accept', [ProjectController::class, 'accept']);
             Route::post('projects/{project}/scholars', [ProjectController::class, 'assignScholars']);
             Route::get('projects/{project}/reports', [AdminReportController::class, 'index']);
+            Route::post('projects/{project}/non-required-months', [ProjectController::class, 'updateNonRequiredMonths']);
+
+            Route::get('grades', [GradeNoteController::class, 'adminIndex']);
 
             Route::get('reports/{report}', [AdminReportController::class, 'show']);
             Route::post('reports/{report}/editable', [AdminReportController::class, 'toggleEditable']);

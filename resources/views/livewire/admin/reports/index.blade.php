@@ -13,6 +13,27 @@
             Regresar
         </flux:button>
     </div>
+
+    <flux:card class="mt-6">
+        <div class="space-y-1">
+            <flux:heading size="lg">Meses sin reporte obligatorio</flux:heading>
+            <flux:text class="text-sm text-zinc-600 dark:text-zinc-300">
+                Selecciona los meses que no requieren reporte. Para los becados aparecerán como
+                "No necesario" y no se contarán como atrasados.
+            </flux:text>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            @foreach ($months as $key => $label)
+                <flux:checkbox wire:model="nonRequiredMonths" value="{{ $key }}" label="{{ $label }}" />
+            @endforeach
+        </div>
+        <div class="mt-4 flex justify-end">
+            <flux:button variant="primary" icon="check" wire:click="saveNonRequiredMonths">
+                Guardar meses
+            </flux:button>
+        </div>
+    </flux:card>
+
     <flux:table class="mt-6">
         <flux:table.columns>
             <flux:table.column>#</flux:table.column>

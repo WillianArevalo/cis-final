@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class Project extends Model
 {
@@ -15,6 +14,7 @@ class Project extends Model
         'slug',
         'community_id',
         'accept',
+        'non_required_months',
         'document',
         'sent_by',
         'benefited_population',
@@ -27,6 +27,11 @@ class Project extends Model
         'projections',
         'challenges',
         'schedule',
+    ];
+
+    protected $casts = [
+        'accept' => 'boolean',
+        'non_required_months' => 'array',
     ];
 
     public function community()

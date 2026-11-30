@@ -156,6 +156,16 @@ class GradeReportController extends Controller
             ], 403);
         }
 
+        return $this->performUpdate($request, $gradeReport);
+    }
+
+    public function adminUpdate(Request $request, GradeReport $gradeReport): JsonResponse
+    {
+        return $this->performUpdate($request, $gradeReport);
+    }
+
+    private function performUpdate(Request $request, GradeReport $gradeReport): JsonResponse
+    {
         $grades = $request->input('grades');
 
         if (is_string($grades)) {
@@ -191,7 +201,7 @@ class GradeReportController extends Controller
             'grades.*.grade.max' => 'La nota debe estar entre 0 y 10.',
         ]);
 
-        DB::transaction(function () use ($request, $validated, $gradeReport, $scholarship) {
+        DB::transaction(function () use ($request, $validated, $gradeReport) {
             $data = [
                 'start_month' => $validated['start_month'],
                 'end_month' => $validated['end_month'],
@@ -204,7 +214,7 @@ class GradeReportController extends Controller
                 }
                 $data['photo'] = $this->storePhoto(
                     $request->file('photo'),
-                    $scholarship->id,
+                    $gradeReport->scholarship_id,
                     $validated['start_month'],
                     $validated['end_month'],
                     $validated['year']

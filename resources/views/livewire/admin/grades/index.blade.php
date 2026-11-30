@@ -117,11 +117,17 @@
                                     @endif
                                 </div>
                             </div>
-                            <flux:button size="sm" variant="ghost"
-                                icon="{{ $report->is_editable ? 'lock-closed' : 'pencil-square' }}"
-                                wire:click="toggleEditable({{ $report->id }})">
-                                {{ $report->is_editable ? 'Bloquear' : 'Hacer editable' }}
-                            </flux:button>
+                            <div class="flex items-center gap-1">
+                                <flux:button size="sm" variant="ghost" icon="pencil-square"
+                                    wire:click="edit({{ $report->id }})">
+                                    Editar
+                                </flux:button>
+                                <flux:button size="sm" variant="ghost"
+                                    icon="{{ $report->is_editable ? 'lock-closed' : 'pencil-square' }}"
+                                    wire:click="toggleEditable({{ $report->id }})">
+                                    {{ $report->is_editable ? 'Bloquear' : 'Hacer editable' }}
+                                </flux:button>
+                            </div>
                         </div>
 
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -160,21 +166,28 @@
     <flux:modal wire:model="showCreate" class="w-full max-w-3xl">
         <form wire:submit.prevent="create" class="flex flex-col gap-4">
             <div class="space-y-1">
-                <flux:heading size="xl">Agregar papeleta</flux:heading>
+                <flux:heading size="xl">
+                    {{ $editingId ? 'Editar papeleta' : 'Agregar papeleta' }}
+                </flux:heading>
                 <flux:text class="text-sm">
-                    Registra una papeleta de notas para un becado. La papeleta quedará bloqueada
-                    para el becado hasta que la habilites.
+                    {{ $editingId
+                        ? 'Corrige el rango, la foto o las notas de esta papeleta.'
+                        : 'Registra una papeleta de notas para un becado. La papeleta quedará bloqueada para el becado hasta que la habilites.' }}
                 </flux:text>
             </div>
 
-            <flux:select wire:model="scholarshipId" label="Becado">
-                <flux:select.option value="">Selecciona un becado</flux:select.option>
-                @foreach ($scholars as $scholar)
-                    <flux:select.option value="{{ $scholar['id'] }}">
-                        {{ $scholar['name'] }} · {{ $scholar['institution'] ?? 'Sin institución' }}
-                    </flux:select.option>
-                @endforeach
-            </flux:select>
+            @if ($editingId)
+                <flux:input value="{{ $editingScholarName }}" label="Becado" readonly />
+            @else
+                <flux:select wire:model="scholarshipId" label="Becado">
+                    <flux:select.option value="">Selecciona un becado</flux:select.option>
+                    @foreach ($scholars as $scholar)
+                        <flux:select.option value="{{ $scholar['id'] }}">
+                            {{ $scholar['name'] }} · {{ $scholar['institution'] ?? 'Sin institución' }}
+                        </flux:select.option>
+                    @endforeach
+                </flux:select>
+            @endif
 
             <div class="grid grid-cols-3 gap-3">
                 <flux:select wire:model="startMonth" label="Desde">
@@ -190,13 +203,18 @@
                 <flux:input wire:model="year" label="Año" type="number" min="2000" max="2100" />
             </div>
 
-            <flux:file-upload wire:model="photo" label="Foto de la papeleta" accept="image/*" max-size="5120">
+            <flux:file-upload wire:model="photo"
+                label="{{ $editingId ? 'Reemplazar foto (opcional)' : 'Foto de la papeleta' }}"
+                accept="image/*" max-size="5120">
                 <flux:file-upload.dropzone heading="Sube la foto de la papeleta"
                     text="JPG, PNG o WEBP hasta 5MB" with-progress />
             </flux:file-upload>
 
             @if ($photo)
                 <img src="{{ $photo->temporaryUrl() }}" alt="Vista previa de la papeleta"
+                    class="max-h-64 w-full rounded-xl object-contain" />
+            @elseif ($editingId && $currentPhoto)
+                <img src="{{ Storage::url($currentPhoto) }}" alt="Foto actual de la papeleta"
                     class="max-h-64 w-full rounded-xl object-contain" />
             @endif
 
@@ -224,8 +242,8 @@
                 <flux:button type="button" variant="ghost" wire:click="$set('showCreate', false)">
                     Cancelar
                 </flux:button>
-                <flux:button variant="primary" type="submit" icon="plus">
-                    Guardar papeleta
+                <flux:button variant="primary" type="submit" icon="{{ $editingId ? 'check' : 'plus' }}">
+                    {{ $editingId ? 'Guardar cambios' : 'Guardar papeleta' }}
                 </flux:button>
             </div>
         </form>

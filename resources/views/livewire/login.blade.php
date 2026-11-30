@@ -25,10 +25,9 @@
         </div>
     </form>
     <p class="text-center text-sm">
-        ¿No tienes una cuenta?
-        <flux:link href="{{ route('register') }}" wire:navigate
-            class="text-primary-600 hover:text-primary-500 font-medium">
-            Regístrate
+        <flux:link href="https://wa.me/50375456642?text=Hola%2C%20tengo%20problemas%20con%20CIS"
+            target="_blank" class="font-medium text-emerald-600 hover:text-emerald-500">
+            ¿Tienes problemas? Escríbenos por WhatsApp
         </flux:link>
     </p>
 </div>

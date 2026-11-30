@@ -32,6 +32,12 @@ class Index extends Component
 
     public bool $showCreate = false;
 
+    public ?int $editingId = null;
+
+    public ?string $editingScholarName = null;
+
+    public ?string $currentPhoto = null;
+
     public ?int $scholarshipId = null;
 
     public int $startMonth = 1;
@@ -79,11 +85,46 @@ class Index extends Component
 
     public function openCreate(): void
     {
-        $this->reset('scholarshipId', 'photo', 'grades');
+        $this->reset(
+            'scholarshipId',
+            'photo',
+            'grades',
+            'editingId',
+            'editingScholarName',
+            'currentPhoto'
+        );
         $this->startMonth = (int) now()->month;
         $this->endMonth = (int) now()->month;
         $this->year = (int) now()->year;
         $this->grades = [['subject' => '', 'grade' => '']];
+        $this->resetValidation();
+        $this->showCreate = true;
+    }
+
+    public function edit(int $reportId): void
+    {
+        $report = GradeReport::with(['scholarship', 'notes'])->findOrFail($reportId);
+
+        $this->editingId = $report->id;
+        $this->editingScholarName = $report->scholarship?->name;
+        $this->scholarshipId = $report->scholarship_id;
+        $this->startMonth = $report->start_month;
+        $this->endMonth = $report->end_month;
+        $this->year = $report->year;
+        $this->currentPhoto = $report->photo;
+        $this->photo = null;
+        $this->grades = $report->notes
+            ->map(fn ($note) => [
+                'subject' => $note->subject,
+                'grade' => (string) $note->grade,
+            ])
+            ->values()
+            ->all();
+
+        if (count($this->grades) === 0) {
+            $this->grades = [['subject' => '', 'grade' => '']];
+        }
+
         $this->resetValidation();
         $this->showCreate = true;
     }
@@ -116,7 +157,12 @@ class Index extends Component
             'startMonth' => ['required', 'integer', 'min:1', 'max:12'],
             'endMonth' => ['required', 'integer', 'min:1', 'max:12', 'gte:startMonth'],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
-            'photo' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'photo' => [
+                $this->editingId ? 'nullable' : 'required',
+                'image',
+                'mimes:jpeg,png,jpg,gif,webp',
+                'max:5120',
+            ],
             'grades' => ['required', 'array', 'min:1'],
             'grades.*.subject' => ['required', 'string', 'max:255'],
             'grades.*.grade' => ['required', 'numeric', 'min:0', 'max:10'],
@@ -141,16 +187,37 @@ class Index extends Component
         try {
             DB::beginTransaction();
 
-            $scholarship = Scholarship::findOrFail($validated['scholarshipId']);
-            $fileName = 'papeleta-'.$validated['year'].'-'.$validated['startMonth'].'-'.$validated['endMonth'].'-'.now()->timestamp.'-'.Str::random(4).'.'.($validated['photo']->getClientOriginalExtension() ?: 'jpg');
-            $path = $validated['photo']->storeAs('grades/'.$scholarship->id, $fileName, 'public');
+            if ($this->editingId) {
+                $report = GradeReport::findOrFail($this->editingId);
+                $data = [
+                    'start_month' => $validated['startMonth'],
+                    'end_month' => $validated['endMonth'],
+                    'year' => $validated['year'],
+                ];
 
-            $report = $scholarship->gradeReports()->create([
-                'start_month' => $validated['startMonth'],
-                'end_month' => $validated['endMonth'],
-                'year' => $validated['year'],
-                'photo' => $path,
-            ]);
+                if (! empty($validated['photo'])) {
+                    if ($report->photo) {
+                        Storage::disk('public')->delete($report->photo);
+                    }
+
+                    $fileName = 'papeleta-'.$validated['year'].'-'.$validated['startMonth'].'-'.$validated['endMonth'].'-'.now()->timestamp.'-'.Str::random(4).'.'.($validated['photo']->getClientOriginalExtension() ?: 'jpg');
+                    $data['photo'] = $validated['photo']->storeAs('grades/'.$report->scholarship_id, $fileName, 'public');
+                }
+
+                $report->update($data);
+                $report->notes()->delete();
+            } else {
+                $scholarship = Scholarship::findOrFail($validated['scholarshipId']);
+                $fileName = 'papeleta-'.$validated['year'].'-'.$validated['startMonth'].'-'.$validated['endMonth'].'-'.now()->timestamp.'-'.Str::random(4).'.'.($validated['photo']->getClientOriginalExtension() ?: 'jpg');
+                $path = $validated['photo']->storeAs('grades/'.$scholarship->id, $fileName, 'public');
+
+                $report = $scholarship->gradeReports()->create([
+                    'start_month' => $validated['startMonth'],
+                    'end_month' => $validated['endMonth'],
+                    'year' => $validated['year'],
+                    'photo' => $path,
+                ]);
+            }
 
             foreach ($validated['grades'] as $grade) {
                 $report->notes()->create([
@@ -161,14 +228,24 @@ class Index extends Component
 
             DB::commit();
 
+            $editing = (bool) $this->editingId;
+
             $this->showCreate = false;
-            $this->reset('photo', 'scholarshipId');
+            $this->reset(
+                'photo',
+                'scholarshipId',
+                'editingId',
+                'editingScholarName',
+                'currentPhoto'
+            );
             $this->grades = [['subject' => '', 'grade' => '']];
             $this->resetValidation();
 
             Flux::toast(
-                heading: 'Papeleta registrada',
-                text: 'La papeleta se agregó al becado correctamente.',
+                heading: $editing ? 'Papeleta actualizada' : 'Papeleta registrada',
+                text: $editing
+                    ? 'Los cambios se guardaron correctamente.'
+                    : 'La papeleta se agregó al becado correctamente.',
                 variant: 'success',
             );
         } catch (\Exception $e) {
@@ -177,7 +254,7 @@ class Index extends Component
 
             Flux::toast(
                 heading: 'Error',
-                text: 'No se pudo registrar la papeleta.',
+                text: 'No se pudo guardar la papeleta.',
                 variant: 'danger',
             );
         }

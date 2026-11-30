@@ -1,11 +1,17 @@
 <div>
-    <div class="mb-6">
-        <p class="text-base font-bold tracking-tight text-zinc-600 dark:text-zinc-300">
-            Proyecto asignado
-        </p>
-        <h1 class="text-2xl font-bold text-zinc-600 dark:text-white">
-            {{ $project ? $project->name : 'No tienes un proyecto asignado actualmente.' }}
-        </h1>
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+            <p class="text-base font-bold tracking-tight text-zinc-600 dark:text-zinc-300">
+                Proyecto asignado
+            </p>
+            <h1 class="text-2xl font-bold text-zinc-600 dark:text-white">
+                {{ $project ? $project->name : 'No tienes un proyecto asignado actualmente.' }}
+            </h1>
+        </div>
+        <flux:button variant="ghost" icon="chat-bubble-left-right" target="_blank"
+            href="https://wa.me/50375456642?text=Hola%2C%20tengo%20problemas%20con%20CIS">
+            ¿Tienes problemas?
+        </flux:button>
     </div>
     @if ($project && $project->accept)
         @if ($reportOfTheMonth)

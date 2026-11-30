@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::get('public/meta', [AuthController::class, 'publicMeta']);
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
     Route::put('auth/email', [AuthController::class, 'updateEmail'])->middleware('api.auth:update-email');
@@ -79,6 +78,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('grade-reports', [GradeReportController::class, 'adminIndex']);
             Route::post('grade-reports', [GradeReportController::class, 'adminStore']);
+            Route::post('grade-reports/{gradeReport}', [GradeReportController::class, 'adminUpdate']);
             Route::post('grade-reports/{gradeReport}/editable', [GradeReportController::class, 'toggleEditable']);
 
             Route::get('reports/{report}', [AdminReportController::class, 'show']);

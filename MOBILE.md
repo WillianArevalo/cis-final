@@ -102,11 +102,13 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/public/meta` | Comunidades, instituciones y niveles para el registro |
+| GET | `/public/meta` | Comunidades, instituciones y niveles académicos |
 | POST | `/auth/login` | Iniciar sesión |
-| POST | `/auth/register` | Registro de becado |
 | POST | `/auth/forgot-password` | Enviar enlace de recuperación |
 | POST | `/auth/reset-password` | Restablecer con token del correo |
+
+El auto-registro está deshabilitado: no existe `/auth/register` ni pantalla pública
+de registro. Las cuentas y becados los crea un administrador desde el panel.
 | PUT | `/auth/email` | Completar correo (token limitado) |
 
 ### Autenticados
@@ -157,7 +159,8 @@ No autorizado: HTTP 401. Sin permisos: HTTP 403.
 | GET | `/admin/projects/{id}/reports` | Reportes del proyecto |
 | GET | `/admin/grade-reports` | Resumen y papeletas de becados (`search`, `study_level`, paginación) |
 | POST | `/admin/grade-reports` | Crear papeleta para un becado (`scholarship_id` + datos) |
-| POST | `/admin/grade-reports/{id}/editable` | Habilitar/bloquear edición (`editable`) |
+| POST | `/admin/grade-reports/{id}` | Editar cualquier papeleta (aunque esté bloqueada) |
+| POST | `/admin/grade-reports/{id}/editable` | Habilitar/bloquear edición para el becado (`editable`) |
 | GET | `/admin/reports/{id}` | Detalle de reporte |
 | POST | `/admin/reports/{id}/editable` | Activar/desactivar edición |
 | DELETE | `/admin/reports/{id}` | Eliminar reporte |
@@ -185,11 +188,13 @@ un resumen global (`total_reports`, `total_notes`, `average`,
 `scholars_with_reports`, `total_scholars`) y papeletas paginadas con los datos
 del becado para agruparlas por `study_level`.
 
-Cada papeleta inicia **bloqueada** (`is_editable: false`). Solo el administrador
-puede habilitar su edición con `POST /admin/grade-reports/{id}/editable`
-(`{"editable": true}`). Mientras esté bloqueada, el becado no puede editarla ni
-eliminarla. El administrador también puede crear papeletas para cualquier becado
-con `POST /admin/grade-reports` indicando `scholarship_id`.
+Cada papeleta inicia **bloqueada** (`is_editable: false`) para el becado. El
+administrador puede editar cualquier papeleta directamente con
+`POST /admin/grade-reports/{id}` (aunque esté bloqueada). Solo cuando el
+administrador habilita la edición con
+`POST /admin/grade-reports/{id}/editable` (`{"editable": true}`) el becado puede
+editarla o eliminarla. El administrador también puede crear papeletas para
+cualquier becado con `POST /admin/grade-reports` indicando `scholarship_id`.
 
 ## Descripciones y obstáculos
 
